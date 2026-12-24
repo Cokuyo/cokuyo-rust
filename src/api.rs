@@ -1,0 +1,80 @@
+//! The rest of the API: the tree, users, roles, service accounts and settings.
+//!
+//! The messages are those of the protocol, written from its `.proto` files. Many
+//! will have more fields in later versions, so it is better to create them with
+//! `..Default::default()`. The `Debug` of those with a password or a token shows
+//! nothing, so that they do not end up in a log.
+
+use reqwest::Method;
+
+use crate::client::Client;
+use crate::rest::{Kind, Parameter};
+use crate::wire;
+
+pub use crate::rest::{Call, Paged};
+
+include!(concat!(env!("OUT_DIR"), "/api.rs"));
+include!(concat!(env!("OUT_DIR"), "/calls.rs"));
+
+/// The calls of the API, each with its request and its answer. It comes from
+/// [`Client::api`].
+///
+/// They are sent once. If the connection fails, what was asked may be done or
+/// not.
+#[derive(Clone, Copy)]
+pub struct Api<'a> {
+    client: &'a Client,
+}
+
+impl<'a> Api<'a> {
+    pub(crate) fn new(client: &'a Client) -> Self {
+        Self { client }
+    }
+
+    async fn call<T: Call>(self, request: T) -> Result<T::Answer, crate::Error> {
+        self.ask(&request).await
+    }
+
+    async fn ask<T: Call>(self, request: &T) -> Result<T::Answer, crate::Error> {
+        self.client.auth().call(request).await
+    }
+
+    /// Asks for a list page by page. `request` is the request of any call that
+    /// gives lists, such as [`ListUsersRequest`].
+    pub fn pages<T: Paged>(self, request: T) -> Pages<'a, T> {
+        Pages {
+            api: self,
+            next: Some(request),
+        }
+    }
+}
+
+/// The pages of a list.
+pub struct Pages<'a, T> {
+    api: Api<'a>,
+    /// `None` after the last page.
+    next: Option<T>,
+}
+
+impl<T: Paged> Pages<'_, T> {
+    /// The next page, or `None` after the last one.
+    ///
+    /// # Errors
+    ///
+    /// Why the server refused it, or why it could not be asked. The same page may
+    /// be asked again.
+    pub async fn next(&mut self) -> Result<Option<T::Answer>, crate::Error> {
+        let Some(request) = &mut self.next else {
+            return Ok(None);
+        };
+        let answer = self.api.ask(request).await?;
+        match T::next_of(&answer) {
+            "" => self.next = None,
+            cursor => {
+                let cursor = cursor.to_owned();
+                request.go_to(cursor);
+            }
+        }
+        Ok(Some(answer))
+    }
+}

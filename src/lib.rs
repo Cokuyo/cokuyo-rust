@@ -1,0 +1,68 @@
+//! Client of the Cokuyo SCADA platform.
+//!
+//! A program connects once, and the SDK takes care of the cuts of the network:
+//! it connects again, follows the same variables and catches up.
+//!
+//! ```no_run
+//! use cokuyo::{Client, Login, News};
+//!
+//! # async fn example(token: &str) -> Result<(), cokuyo::Error> {
+//! let plant = Client::connect("https://planta-norte", Login::service_token(token)).await?;
+//! plant.write("/north/pump1/start", true).await?;
+//!
+//! let mut line = plant.follow(["/north/line1/temperature"]).await?;
+//! loop {
+//!     match line.next().await? {
+//!         News::Value { name, reading, is_current, .. } => {
+//!             println!("{name}: {:?}, up to date: {is_current}", reading.value);
+//!         }
+//!         News::Lost { name, error, .. } => println!("{name} is no longer followed: {error}"),
+//!     }
+//! }
+//! # }
+//! ```
+//!
+//! - [`Client::follow`] gives the last value of each variable, as screens need.
+//! - [`Client::follow_every`] gives every change, in order, as programs that count
+//!   or copy need.
+//! - [`Client::read`] and [`Client::write`] do it once.
+//! - [`Client::api`] has the rest of the API: the tree, users, roles, service
+//!   accounts and settings.
+
+pub mod api;
+mod auth;
+mod client;
+mod error;
+mod live;
+mod opaque;
+mod rest;
+mod tls;
+mod value;
+
+#[cfg(test)]
+mod tests;
+
+/// The messages of the protocol, as the `.proto` files define them.
+#[allow(
+    clippy::all,
+    missing_docs,
+    unreachable_pub,
+    reason = "it is generated, and only what `api` gives a name to is public"
+)]
+mod wire {
+    include!(concat!(env!("OUT_DIR"), "/cokuyo.v1.rs"));
+    include!(concat!(env!("OUT_DIR"), "/secrets.rs"));
+    #[cfg(feature = "json")]
+    include!(concat!(env!("OUT_DIR"), "/cokuyo.v1.serde.rs"));
+}
+
+pub use auth::{Login, Session, SessionStore};
+pub use client::{Client, ClientBuilder, Read, Write};
+pub use error::{Error, ServerError, Target};
+pub use live::{
+    Batch, Change, Connection, EveryNews, Follow, FollowEvery, FollowTree, Following,
+    FollowingEvery, FollowingTree, News, TreeNews,
+};
+pub use tls::Fingerprint;
+pub use value::{Data, FolderRef, Quality, Reading, Stored, Value, VariableRef};
+pub use wire::{ErrorCode, Reason};

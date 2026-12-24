@@ -1,0 +1,11 @@
+# Changelog
+
+## 0.1.0
+
+The first version, for the protocol 1.0 of Cokuyo:
+
+- Logging in with a service account, or as a person with a session that several
+  programs can share.
+- Following the last value or every change of variables, and changes of the tree.
+- Reading and writing.
+- The administration of the tree, users, roles, service accounts and settings.
