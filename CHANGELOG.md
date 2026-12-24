@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+The library is the same as in 0.1.0. It is the first version that the repository
+publishes by itself when a tag is pushed.
+
 ## 0.1.0
 
 The first version, for the protocol 1.0 of Cokuyo:
