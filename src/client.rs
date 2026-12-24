@@ -1,0 +1,323 @@
+//! The client of a server.
+
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+
+use futures_util::future::BoxFuture;
+
+use crate::api::{Api, GetCurrentAccountResponse};
+use crate::auth::{Auth, Login};
+use crate::error::{Error, ServerError};
+use crate::live::{
+    Connection, Follow, FollowEvery, FollowTree, Live, Names, PATIENCE, another_answer, each,
+};
+use crate::rest::{self, Http};
+use crate::tls::{Fingerprint, Tls, Trust};
+use crate::value::{Data, FolderRef, Reading, Stored, VariableRef, micros};
+use crate::wire::reply::Result as Answer;
+use crate::wire::request::Body;
+use crate::wire::{self, ClientKind};
+
+/// How long the server remembers a write, so that sending it again does nothing.
+const REMEMBERED: Duration = Duration::from_secs(10 * 60);
+
+/// An account at work in a server.
+///
+/// It is cheap to clone, and the clones share one connection.
+#[derive(Clone)]
+pub struct Client {
+    auth: Arc<Auth>,
+    live: Arc<Live>,
+}
+
+/// How to connect, for what [`Client::connect`] does not ask.
+#[must_use = "it does nothing until `connect`"]
+pub struct ClientBuilder {
+    address: String,
+    trust: Trust,
+    kind: ClientKind,
+}
+
+impl ClientBuilder {
+    /// Trusts the servers whose certificate one of these authorities signed, in
+    /// PEM, instead of those that the operating system trusts.
+    pub fn trust_authorities(mut self, pem: impl Into<Vec<u8>>) -> Self {
+        self.trust = Trust::Authorities(pem.into());
+        self
+    }
+
+    /// Trusts only the server that has this key, whatever its certificate says.
+    /// `cokuyo-server init` shows its fingerprint, and so does
+    /// [`Error::Untrusted`].
+    pub fn trust_key(mut self, fingerprint: Fingerprint) -> Self {
+        self.trust = Trust::Key(fingerprint);
+        self
+    }
+
+    /// The `cokuyo` command, for the audit trail.
+    #[doc(hidden)]
+    pub fn is_cli(mut self) -> Self {
+        self.kind = ClientKind::Cli;
+        self
+    }
+
+    /// Logs in.
+    ///
+    /// # Errors
+    ///
+    /// When the server cannot be reached, is not trusted or refuses the login.
+    pub async fn connect(self, login: Login) -> Result<Client, Error> {
+        let tls = Arc::new(Tls::new(self.trust)?);
+        let http = Http::new(rest::server(&self.address)?, tls)?;
+        let auth = Auth::new(http, self.kind, login).await?;
+        Ok(Client {
+            live: Arc::new(Live::new(Arc::clone(&auth))),
+            auth,
+        })
+    }
+}
+
+impl Client {
+    /// Logs in at the server of an address, such as `https://planta-norte` or
+    /// `planta-norte:8443`, whose certificate the operating system trusts.
+    ///
+    /// # Errors
+    ///
+    /// When the server cannot be reached, is not trusted or refuses the login.
+    pub async fn connect(address: impl Into<String>, login: Login) -> Result<Self, Error> {
+        Self::builder(address).connect(login).await
+    }
+
+    /// For a server that the operating system does not trust.
+    pub fn builder(address: impl Into<String>) -> ClientBuilder {
+        ClientBuilder {
+            address: address.into(),
+            trust: Trust::default(),
+            kind: ClientKind::Sdk,
+        }
+    }
+
+    pub(crate) fn auth(&self) -> &Arc<Auth> {
+        &self.auth
+    }
+
+    pub(crate) fn live(&self) -> &Live {
+        &self.live
+    }
+
+    /// Follows the last value of some variables, by path or by id.
+    pub fn follow<V: Into<VariableRef>>(
+        &self,
+        variables: impl IntoIterator<Item = V>,
+    ) -> Follow<'_> {
+        Follow::new(self, variables.into_iter().map(Into::into).collect())
+    }
+
+    /// Follows every change of some variables, in order: at most 10,000 at once.
+    pub fn follow_every<V: Into<VariableRef>>(
+        &self,
+        variables: impl IntoIterator<Item = V>,
+    ) -> FollowEvery<'_> {
+        FollowEvery::new(self, variables.into_iter().map(Into::into).collect())
+    }
+
+    /// Follows what is created, changed, moved and removed directly in some
+    /// folders. It never gives values.
+    pub fn follow_tree<F: Into<FolderRef>>(
+        &self,
+        folders: impl IntoIterator<Item = F>,
+    ) -> FollowTree<'_> {
+        FollowTree::new(self, folders.into_iter().map(Into::into).collect())
+    }
+
+    /// Reads what some variables have now, once.
+    pub fn read<V: Into<VariableRef>>(&self, variables: impl IntoIterator<Item = V>) -> Read<'_> {
+        Read {
+            client: self,
+            variables: variables.into_iter().map(Into::into).collect(),
+            patience: PATIENCE,
+        }
+    }
+
+    /// Writes a value to a variable.
+    pub fn write(&self, variable: impl Into<VariableRef>, value: impl Into<Data>) -> Write<'_> {
+        self.write_all([(variable, value)])
+    }
+
+    /// Writes several values at once: all of them, or none.
+    pub fn write_all<V: Into<VariableRef>, D: Into<Data>>(
+        &self,
+        values: impl IntoIterator<Item = (V, D)>,
+    ) -> Write<'_> {
+        let values = values.into_iter();
+        Write {
+            client: self,
+            values: values
+                .map(|(variable, value)| (variable.into(), value.into()))
+                .collect(),
+            time: None,
+            patience: PATIENCE,
+        }
+    }
+
+    /// The rest of the API: the tree, users, roles, service accounts and settings.
+    pub fn api(&self) -> Api<'_> {
+        Api::new(self)
+    }
+
+    /// How the live connection is, which programs show or log. They do not need
+    /// it to work.
+    pub fn connection(&self) -> Connection {
+        self.live.connection()
+    }
+
+    /// Who is logged in, and what they may do.
+    ///
+    /// # Errors
+    ///
+    /// Why the server refused it, or why it could not be asked.
+    pub async fn account(&self) -> Result<GetCurrentAccountResponse, Error> {
+        self.auth.call(&wire::GetCurrentAccountRequest {}).await
+    }
+
+    /// Changes the password of the person who is logged in. All their other
+    /// sessions end, and this one goes on.
+    ///
+    /// # Errors
+    ///
+    /// Why the server refused it, or why it could not be asked.
+    pub async fn change_password(&self, old: &str, new: &str) -> Result<(), Error> {
+        self.auth.change_password(old, new).await
+    }
+
+    /// Ends the session, and removes it from its store.
+    ///
+    /// # Errors
+    ///
+    /// When the server could not be told. The session is then still in the store.
+    pub async fn log_out(&self) -> Result<(), Error> {
+        self.auth.log_out().await
+    }
+}
+
+/// What [`Client::read`] is about to read. It is done when it is awaited.
+#[must_use = "it does nothing until it is awaited"]
+pub struct Read<'a> {
+    client: &'a Client,
+    variables: Vec<VariableRef>,
+    patience: Duration,
+}
+
+impl Read<'_> {
+    /// How long to insist while there is no connection: 10 seconds unless it is
+    /// given.
+    pub fn give_up_after(mut self, patience: Duration) -> Self {
+        self.patience = patience;
+        self
+    }
+}
+
+impl<'a> IntoFuture for Read<'a> {
+    /// One for each variable, in the order the program named them.
+    type Output = Result<Vec<Result<Reading, ServerError>>, Error>;
+    type IntoFuture = BoxFuture<'a, Self::Output>;
+
+    fn into_future(self) -> Self::IntoFuture {
+        Box::pin(async move {
+            let mut all = Vec::with_capacity(self.variables.len());
+            let mut variables = self.variables.iter().enumerate().peekable();
+            while variables.peek().is_some() {
+                let mut names = Names::default();
+                while !names.is_full()
+                    && let Some((position, variable)) = variables.next()
+                {
+                    names.add(position, variable.id(), variable.path());
+                }
+                let positions = names.take_positions();
+                let body = Body::ReadValues(wire::ReadValuesRequest {
+                    ids: names.ids,
+                    paths: names.paths,
+                });
+                let answer = self.client.live.ask(body, false, self.patience).await?;
+                let Answer::ReadValues(answer) = answer else {
+                    return Err(another_answer());
+                };
+                let mut read = each(positions, answer.variables)?;
+                read.sort_by_key(|(position, _)| *position);
+                all.extend(read.into_iter().map(|(_, read)| read.map(Reading::from)));
+            }
+            Ok(all)
+        })
+    }
+}
+
+/// What [`Client::write`] is about to write. It is done when it is awaited.
+///
+/// If the connection is lost before the answer, the same write is sent again for
+/// a while, and never done twice. A write that the server refused is not sent
+/// again: another one may have followed it, and the old value would win.
+#[must_use = "it does nothing until it is awaited"]
+pub struct Write<'a> {
+    client: &'a Client,
+    values: Vec<(VariableRef, Data)>,
+    time: Option<SystemTime>,
+    patience: Duration,
+}
+
+impl Write<'_> {
+    /// When the values were produced. It is the time of the server unless it is
+    /// given.
+    pub fn at(mut self, time: SystemTime) -> Self {
+        self.time = Some(time);
+        self
+    }
+
+    /// How long to insist until the server answers: 10 seconds unless it is given,
+    /// and 10 minutes at most. After it, the write is [`Error::WriteUnknown`], or
+    /// [`Error::NotConnected`] if it was never sent.
+    pub fn give_up_after(mut self, patience: Duration) -> Self {
+        self.patience = patience;
+        self
+    }
+}
+
+impl<'a> IntoFuture for Write<'a> {
+    /// The write is stored.
+    type Output = Result<Stored, Error>;
+    type IntoFuture = BoxFuture<'a, Self::Output>;
+
+    fn into_future(self) -> Self::IntoFuture {
+        Box::pin(async move {
+            if self.patience > REMEMBERED {
+                return Err(Error::invalid(
+                    "a write can be insisted on for 10 minutes at most, which is how long the \
+                     server remembers it",
+                ));
+            }
+            let write_id = getrandom::u64()
+                .map_err(|error| Error::invalid(format!("there are no random numbers: {error}")))?;
+            let source_time_us = self.time.map(micros);
+            let values = self
+                .values
+                .into_iter()
+                .map(|(variable, data)| wire::NewValue {
+                    variable: Some((&variable).into()),
+                    data: Some(data.into()),
+                    source_time_us,
+                });
+            let body = Body::WriteValues(wire::WriteValuesRequest {
+                write_id: Some(write_id),
+                values: values.collect(),
+            });
+            let Answer::WriteValues(answer) =
+                self.client.live.ask(body, true, self.patience).await?
+            else {
+                return Err(another_answer());
+            };
+            Ok(Stored {
+                seq: answer.seq,
+                write_id,
+            })
+        })
+    }
+}
