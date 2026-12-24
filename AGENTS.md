@@ -44,6 +44,16 @@ examples/            programs that connect to a real server
   real server are in the repository of the server.
 - Write everything in English.
 
+## Releasing
+
+1. In a pull request, change the version in `Cargo.toml` and `Cargo.lock`, and add
+   it to `CHANGELOG.md`.
+2. Once it is merged, push the tag `v<version>` on that commit of `main`.
+   `.github/workflows/publish.yml` checks it, tests it and publishes it on
+   crates.io.
+
+A version that is published cannot be changed or removed, only yanked.
+
 ## Checking locally
 
 ```sh
