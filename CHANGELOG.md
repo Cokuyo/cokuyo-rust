@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- `Driver`, the program of an External driver: it publishes values and qualities,
+  also old ones, and takes to its device what others write.
+
 ## 0.3.0
 
 - `Client::history`: what variables had in the past, for a chart, by intervals, value

@@ -10,10 +10,11 @@ use std::time::Duration;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::{Instant, sleep, sleep_until};
 
+use super::publisher::{Published, Publisher};
 use super::socket::{Failure, Socket, Then};
 use super::{Connection, Follows};
 use crate::auth::{Auth, Token};
-use crate::error::Error;
+use crate::error::{Error, ServerError};
 use crate::wire::client_message::Message as Sent;
 use crate::wire::reply::Result as Answer;
 use crate::wire::request::Body;
@@ -51,6 +52,8 @@ pub(super) enum Command {
     },
     Unfollow(u64),
     Resume(u64),
+    /// Only for a driver.
+    Publish(Published),
 }
 
 /// Something asked once.
@@ -145,6 +148,8 @@ struct Line {
     last_number: u32,
     /// Gives the next token, when it is time.
     renewing: Renewing,
+    /// How many of what was published have no answer yet.
+    published: usize,
 }
 
 impl Line {
@@ -155,11 +160,16 @@ impl Line {
             waiting: HashMap::new(),
             subscriptions: HashMap::new(),
             last_number: 0,
+            published: 0,
         }
     }
 
+    fn room(&self) -> usize {
+        MAX_REQUESTS.saturating_sub(self.waiting.len() + self.published)
+    }
+
     fn has_room(&self) -> bool {
-        self.waiting.len() < MAX_REQUESTS
+        self.room() > 0
     }
 
     fn ask(&mut self, id: u64, body: Body, waiting: Waiting) -> Result<(), Error> {
@@ -193,6 +203,8 @@ pub(super) struct Manager {
     /// In the order they were asked, which is also that of their numbers.
     asks: BTreeMap<u64, Ask>,
     followed: BTreeMap<u64, Followed>,
+    /// What a driver publishes. A client of an account has none.
+    publisher: Option<Publisher>,
     last_request: u64,
     /// Why there is no connection.
     failed: Option<Error>,
@@ -203,6 +215,7 @@ impl Manager {
         auth: Arc<Auth>,
         commands: mpsc::UnboundedReceiver<Command>,
         connection: watch::Sender<Connection>,
+        is_driver: bool,
     ) -> Self {
         Self {
             auth,
@@ -210,6 +223,7 @@ impl Manager {
             connection,
             asks: BTreeMap::new(),
             followed: BTreeMap::new(),
+            publisher: is_driver.then(Publisher::default),
             last_request: 0,
             failed: None,
         }
@@ -225,7 +239,8 @@ impl Manager {
         let mut attempts = 0;
         let mut refused = None;
         loop {
-            while self.asks.is_empty() && self.followed.is_empty() {
+            // A driver is connected also when it says nothing.
+            while self.publisher.is_none() && self.asks.is_empty() && self.followed.is_empty() {
                 attempts = 0;
                 self.failed = None;
                 self.connection.send_replace(Connection::Idle);
@@ -246,6 +261,9 @@ impl Manager {
                     let since = Instant::now();
                     self.failed = None;
                     self.connection.send_replace(Connection::Open);
+                    if let Some(publisher) = &mut self.publisher {
+                        publisher.opened(socket.last_publish);
+                    }
                     let mut line = Line::new(socket, &self.auth);
                     let failure = match self.serve(&mut line).await {
                         End::Gone => return Err(Gone),
@@ -265,6 +283,9 @@ impl Manager {
                 Then::Stop => {
                     tracing::warn!(error = %failure.error, "the server cannot be used");
                     self.stop(&failure.error);
+                    if self.publisher.is_some() {
+                        return self.refuse_all(&failure.error).await;
+                    }
                     continue;
                 }
                 Then::AtOnce | Then::WithAnotherToken if attempts == 0 => Duration::ZERO,
@@ -274,6 +295,16 @@ impl Manager {
             attempts += 1;
             tracing::warn!(error = %failure.error, ?wait, "there is no connection with the server");
             self.meanwhile(sleep(wait)).await?;
+        }
+    }
+
+    /// The program of a driver has nothing more to do here: if it was replaced, it
+    /// would take the place of the other one.
+    async fn refuse_all(&mut self, why: &Error) -> Result<Infallible, Gone> {
+        loop {
+            let command = self.commands.recv().await.ok_or(Gone)?;
+            self.take(command, None);
+            self.stop(why);
         }
     }
 
@@ -362,6 +393,12 @@ impl Manager {
                     self.unsubscribe(line, number);
                 }
             }
+            Command::Publish(published) => match &mut self.publisher {
+                Some(publisher) => publisher.add(published),
+                None => {
+                    let _ = published.answer.send(Err(Error::Closed));
+                }
+            },
             Command::Resume(id) => {
                 if let Some(followed) = self.followed.get_mut(&id)
                     && followed.place == Place::Paused
@@ -441,6 +478,13 @@ impl Manager {
                 ask.give_up(why);
             }
         }
+        if let Some(publisher) = &mut self.publisher {
+            let socket = &line.socket;
+            publisher.send(line.room(), |publish| {
+                socket.send_if_fits(Sent::Publish(publish))
+            });
+            line.published = publisher.in_flight();
+        }
     }
 
     fn receive(&mut self, line: &mut Line, message: Received) -> Result<(), Failure> {
@@ -449,6 +493,19 @@ impl Manager {
             Received::Update(update) => Some(update.subscription),
             Received::TreeUpdate(update) => Some(update.subscription),
             Received::Gap(gap) => Some(gap.subscription),
+            Received::Stored(stored) => {
+                self.published(line, stored.number, Ok(stored.unknown_variables.clone()));
+                return Ok(());
+            }
+            Received::NotStored(refused) => {
+                let error = refused.error.clone().map(ServerError::from);
+                let error = error.map_or_else(
+                    || Error::not_understood("it did not store something without a reason"),
+                    |error| Error::Server(Box::new(error)),
+                );
+                self.published(line, refused.number, Err(error));
+                return Ok(());
+            }
             other => {
                 tracing::debug!(?other, "the server said something that is not used");
                 return Ok(());
@@ -470,6 +527,13 @@ impl Manager {
             self.unsubscribe(line, number);
         }
         Ok(())
+    }
+
+    fn published(&mut self, line: &mut Line, number: u64, answer: Result<Vec<u64>, Error>) {
+        if let Some(publisher) = &mut self.publisher {
+            publisher.answered(number, answer);
+            line.published = publisher.in_flight();
+        }
     }
 
     fn answered(&mut self, line: &mut Line, reply: wire::Reply) -> Result<(), Failure> {
@@ -581,22 +645,26 @@ impl Manager {
             };
             [opening, wanted].into_iter().flatten()
         });
-        asks.chain(followed).min()
+        let published = self.publisher.as_ref().and_then(Publisher::next_time);
+        asks.chain(followed).chain(published).min()
     }
 
     /// Gives up on what has waited too long.
     fn expire(&mut self) {
         let now = Instant::now();
         let why = self.failed.clone();
+        let not_sent = || Error::NotConnected("the server takes too long".into());
         let late = self.asks.extract_if(.., |_, ask| ask.until <= now);
         for (_, ask) in late.collect::<Vec<_>>() {
-            let not_sent = || Error::NotConnected("the server takes too long".into());
             let why = why.clone().map(as_not_connected);
             let why = match why {
                 None if ask.is_sent => Error::Timeout,
                 why => why.unwrap_or_else(not_sent),
             };
             ask.give_up(why);
+        }
+        if let Some(publisher) = &mut self.publisher {
+            publisher.expire(&why.clone().map_or_else(not_sent, as_not_connected));
         }
         let is_late = |followed: &Followed| {
             let opening = followed.opening.as_ref();
@@ -626,6 +694,9 @@ impl Manager {
             }
             followed.what.lost();
         }
+        if let Some(publisher) = &mut self.publisher {
+            publisher.lost();
+        }
     }
 
     /// Connecting again would be useless.
@@ -635,6 +706,9 @@ impl Manager {
         }
         for followed in std::mem::take(&mut self.followed).into_values() {
             followed.end(why.clone());
+        }
+        if let Some(publisher) = &mut self.publisher {
+            publisher.stop(why);
         }
     }
 }

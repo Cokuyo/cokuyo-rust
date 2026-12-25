@@ -1,9 +1,11 @@
 //! The live channel: what the program follows, and what it reads and writes.
 
+mod commands;
 mod every;
 mod feed;
 mod latest;
 mod manager;
+mod publisher;
 mod socket;
 mod tree;
 
@@ -14,6 +16,7 @@ use std::time::Duration;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::Instant;
 
+pub use commands::{Command, CommandNews, Commands, TakingCommands};
 pub use every::{Batch, Change, EveryNews, FollowEvery, FollowingEvery};
 pub use latest::{Follow, Following, News};
 pub(crate) use latest::{another_answer, each};
@@ -21,10 +24,12 @@ pub use tree::{FollowTree, FollowingTree, TreeNews};
 
 use crate::auth::Auth;
 use crate::error::Error;
+use crate::wire;
 use crate::wire::reply::Result as Answer;
 use crate::wire::request::Body;
 use crate::wire::server_message::Message as Received;
-use manager::{Command, Manager};
+use manager::{Command as Wanted, Manager};
+use publisher::Published;
 
 #[cfg(test)]
 pub(crate) use every::MAX_WAITING as EVERY_MAX_WAITING;
@@ -33,7 +38,7 @@ pub(crate) use every::MAX_WAITING as EVERY_MAX_WAITING;
 pub(crate) const PATIENCE: Duration = Duration::from_secs(10);
 
 /// The most variables or folders that a request may name.
-const MAX_ITEMS: usize = 10_000;
+pub(crate) const MAX_ITEMS: usize = 10_000;
 
 /// How many bytes of paths go in a request. The server takes several times more.
 const MAX_PATHS: usize = 1024 * 1024;
@@ -128,26 +133,33 @@ trait Follows: Send {
 /// something needs it.
 pub(crate) struct Live {
     auth: Arc<Auth>,
-    manager: Mutex<Option<mpsc::UnboundedSender<Command>>>,
+    /// Whether it is of an External driver, whose connection is open all the time.
+    is_driver: bool,
+    manager: Mutex<Option<mpsc::UnboundedSender<Wanted>>>,
     connection: watch::Sender<Connection>,
     last_id: AtomicU64,
 }
 
 impl Live {
-    pub(crate) fn new(auth: Arc<Auth>) -> Self {
-        Self {
+    pub(crate) fn new(auth: Arc<Auth>, is_driver: bool) -> Self {
+        let live = Self {
             auth,
+            is_driver,
             manager: Mutex::new(None),
             connection: watch::Sender::new(Connection::Idle),
             last_id: AtomicU64::new(0),
+        };
+        if is_driver {
+            live.manager();
         }
+        live
     }
 
     pub(crate) fn connection(&self) -> Connection {
         self.connection.borrow().clone()
     }
 
-    fn manager(&self) -> mpsc::UnboundedSender<Command> {
+    fn manager(&self) -> mpsc::UnboundedSender<Wanted> {
         let mut manager = self.manager.lock().unwrap_or_else(PoisonError::into_inner);
         match &*manager {
             Some(manager) if !manager.is_closed() => manager.clone(),
@@ -155,7 +167,8 @@ impl Live {
             _ => {
                 let (sender, commands) = mpsc::unbounded_channel();
                 let (auth, connection) = (Arc::clone(&self.auth), self.connection.clone());
-                tokio::spawn(Manager::new(auth, commands, connection).run());
+                let manager_of = Manager::new(auth, commands, connection, self.is_driver);
+                tokio::spawn(manager_of.run());
                 manager.insert(sender).clone()
             }
         }
@@ -171,12 +184,30 @@ impl Live {
     ) -> Result<Answer, Error> {
         let (answer, answered) = oneshot::channel();
         // It fails when the runtime ends, and then so does the answer.
-        let _ = self.manager().send(Command::Ask {
+        let _ = self.manager().send(Wanted::Ask {
             body,
             is_write,
             until: after(patience),
             answer,
         });
+        answered.await.unwrap_or(Err(Error::Closed))
+    }
+
+    /// Publishes what a driver has, and gives the variables that no longer exist
+    /// once the rest is stored.
+    pub(crate) async fn publish(
+        &self,
+        readings: Vec<wire::Reading>,
+        is_late: bool,
+        until: Instant,
+    ) -> Result<Vec<u64>, Error> {
+        let (answer, answered) = oneshot::channel();
+        let _ = self.manager().send(Wanted::Publish(Published {
+            readings,
+            is_late,
+            until,
+            answer,
+        }));
         answered.await.unwrap_or(Err(Error::Closed))
     }
 
@@ -187,7 +218,7 @@ impl Live {
             id: self.last_id.fetch_add(1, Ordering::Relaxed),
             manager: self.manager(),
         };
-        let _ = followed.manager.send(Command::Follow {
+        let _ = followed.manager.send(Wanted::Follow {
             id: followed.id,
             what,
             until: after(patience),
@@ -199,7 +230,7 @@ impl Live {
 }
 
 /// The time after a wait, which the program may have made endless.
-fn after(patience: Duration) -> Instant {
+pub(crate) fn after(patience: Duration) -> Instant {
     const FAR: Duration = Duration::from_secs(365 * 24 * 60 * 60);
     Instant::now() + patience.min(FAR)
 }
@@ -215,18 +246,18 @@ fn some<T>(named: &[T]) -> Result<(), Error> {
 /// Keeps something followed until it is dropped.
 struct Followed {
     id: u64,
-    manager: mpsc::UnboundedSender<Command>,
+    manager: mpsc::UnboundedSender<Wanted>,
 }
 
 impl Followed {
     /// The program took enough of what the server was told to wait with.
     fn resume(&self) {
-        let _ = self.manager.send(Command::Resume(self.id));
+        let _ = self.manager.send(Wanted::Resume(self.id));
     }
 }
 
 impl Drop for Followed {
     fn drop(&mut self) {
-        let _ = self.manager.send(Command::Unfollow(self.id));
+        let _ = self.manager.send(Wanted::Unfollow(self.id));
     }
 }

@@ -30,10 +30,14 @@
 //!   file.
 //! - [`Client::api`] has the rest of the API: the tree, users, roles, service
 //!   accounts, integrations and settings.
+//!
+//! A program that reads a machine or a system by itself and gives its values to
+//! Cokuyo is a [`Driver`] instead, with the token of its External driver.
 
 pub mod api;
 mod auth;
 mod client;
+mod driver;
 mod error;
 mod history;
 mod live;
@@ -61,14 +65,15 @@ mod wire {
 
 pub use auth::{Login, Session, SessionStore};
 pub use client::{Client, ClientBuilder, Read, Write};
+pub use driver::{Driver, Publish};
 pub use error::{Error, ServerError, Target};
 pub use history::{
     History, HistoryFile, HistoryFormat, HistoryGap, HistoryInterval, HistorySeries, HistoryValues,
     Moment, Past,
 };
 pub use live::{
-    Batch, Change, Connection, EveryNews, Follow, FollowEvery, FollowTree, Following,
-    FollowingEvery, FollowingTree, News, TreeNews,
+    Batch, Change, Command, CommandNews, Commands, Connection, EveryNews, Follow, FollowEvery,
+    FollowTree, Following, FollowingEvery, FollowingTree, News, TakingCommands, TreeNews,
 };
 pub use tls::Fingerprint;
 pub use value::{Data, FolderRef, Quality, Reading, Stored, Value, VariableRef};

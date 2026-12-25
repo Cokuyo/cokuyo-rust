@@ -26,7 +26,7 @@ use crate::wire::reply::Result as Answer;
 use crate::wire::request::Body;
 use crate::wire::server_message::Message as Sent;
 use crate::wire::{self, ErrorCode, GoodbyeReason};
-use crate::{Client, Login};
+use crate::{Client, Driver, Login};
 
 /// How long a test waits for what must happen.
 pub(super) const PATIENCE: Duration = Duration::from_secs(10);
@@ -156,6 +156,9 @@ async fn answer(
         "/api/v1/auth/service-login" => ok(&wire::LoginServiceResponse {
             session: Some(sessions.next(false)),
         }),
+        "/api/v1/auth/driver-login" => ok(&wire::LoginDriverResponse {
+            session: Some(sessions.next(false)),
+        }),
         "/api/v1/auth/refresh" => {
             let request: wire::RefreshLoginRequest = asked.read();
             if Some(request.refresh_token) == sessions.refresh {
@@ -253,6 +256,23 @@ impl Plant {
         soon(Client::connect(&self.address, login)).await.unwrap()
     }
 
+    pub(super) async fn driver(&self) -> Driver {
+        let connected = Driver::connect(&self.address, "token of the robot");
+        soon(connected).await.unwrap()
+    }
+
+    /// The next connection of a driver, whose last message stored is this one.
+    pub(super) async fn enter_driver(&mut self, last_publish: u64) -> Line {
+        let mut line = self.next_line().await;
+        line.hello().await;
+        line.say(Sent::Welcome(wire::Welcome {
+            last_publish: Some(last_publish),
+            ..Default::default()
+        }))
+        .await;
+        line
+    }
+
     /// The next connection, before Hello.
     pub(super) async fn next_line(&mut self) -> Line {
         Line(soon(self.lines.recv()).await.unwrap())
@@ -343,6 +363,29 @@ impl Line {
             (id, Body::WriteValues(request)) => (id, request),
             _ => panic!("it is not a write"),
         }
+    }
+
+    pub(super) async fn publish(&mut self) -> wire::Publish {
+        match self.hear().await {
+            Some(Received::Publish(publish)) => publish,
+            _ => panic!("nothing was published"),
+        }
+    }
+
+    pub(super) async fn stored(&mut self, number: u64) {
+        let unknown_variables = Vec::new();
+        self.say(Sent::Stored(wire::Stored {
+            number,
+            seq: 1,
+            unknown_variables,
+        }))
+        .await;
+    }
+
+    pub(super) async fn not_stored(&mut self, number: u64, error: wire::Error) {
+        let error = Some(error);
+        self.say(Sent::NotStored(wire::NotStored { number, error }))
+            .await;
     }
 
     pub(super) async fn unsubscribe(&mut self) -> u32 {

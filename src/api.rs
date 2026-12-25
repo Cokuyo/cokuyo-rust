@@ -1,4 +1,5 @@
-//! The rest of the API: the tree, users, roles, service accounts and settings.
+//! The rest of the API: the tree, users, roles, service accounts, integrations and
+//! settings.
 //!
 //! The messages are those of the protocol, written from its `.proto` files. Many
 //! will have more fields in later versions, so it is better to create them with

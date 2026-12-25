@@ -7,6 +7,7 @@ use futures_util::future::BoxFuture;
 
 use crate::api::{Api, GetCurrentAccountResponse};
 use crate::auth::{Auth, Login};
+use crate::driver::Driver;
 use crate::error::{Error, ServerError};
 use crate::history::{History, Moment};
 use crate::live::{
@@ -68,11 +69,27 @@ impl ClientBuilder {
     ///
     /// When the server cannot be reached, is not trusted or refuses the login.
     pub async fn connect(self, login: Login) -> Result<Client, Error> {
+        self.log_in(login, false).await
+    }
+
+    /// Connects the program of an External driver, with the token that creating it
+    /// gave.
+    ///
+    /// # Errors
+    ///
+    /// When the server cannot be reached, is not trusted or refuses the token. It
+    /// is `UNAVAILABLE` while the driver is disabled.
+    pub async fn connect_driver(self, token: impl Into<String>) -> Result<Driver, Error> {
+        let client = self.log_in(Login::driver(token), true).await?;
+        Ok(Driver::new(client))
+    }
+
+    async fn log_in(self, login: Login, is_driver: bool) -> Result<Client, Error> {
         let tls = Arc::new(Tls::new(self.trust)?);
         let http = Http::new(rest::server(&self.address)?, tls)?;
         let auth = Auth::new(http, self.kind, login).await?;
         Ok(Client {
-            live: Arc::new(Live::new(Arc::clone(&auth))),
+            live: Arc::new(Live::new(Arc::clone(&auth), is_driver)),
             auth,
         })
     }
@@ -102,7 +119,7 @@ impl Client {
         &self.auth
     }
 
-    pub(crate) fn live(&self) -> &Live {
+    pub(crate) fn live(&self) -> &Arc<Live> {
         &self.live
     }
 
