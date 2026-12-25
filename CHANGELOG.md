@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- The plant gateways, in `Client::api`: they are added, shown and removed, and a new code
+  lets another computer take the place of one.
+- `gateway` of an integration says in which gateway it runs, and its state may be `Offline`.
+
 ## 0.6.0
 
 - `Client::follow_alarms`: the alarms of a folder that need attention, kept up to date.

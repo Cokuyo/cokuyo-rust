@@ -155,7 +155,7 @@ and `put_back_in_service` do the rest.
 ## The rest of the API
 
 `Client::api` has the tree of variables, users, roles, service accounts,
-integrations and settings. It is generated from the
+integrations, plant gateways and settings. It is generated from the
 [definitions of the protocol](https://github.com/Cokuyo/cokuyo-proto).
 
 With the feature `json`, those messages can be written and read with serde, as the

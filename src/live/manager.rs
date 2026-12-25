@@ -507,8 +507,8 @@ impl Manager {
                 self.published(line, refused.number, Err(error));
                 return Ok(());
             }
-            other => {
-                tracing::debug!(?other, "the server said something that is not used");
+            _ => {
+                tracing::debug!("the server said something that is not used");
                 return Ok(());
             }
         };
