@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- `Client::history`: what variables had in the past, for a chart, by intervals, value
+  by value or as a CSV or Parquet file.
+- Integrations, transforms, conversion profiles and how the history is, in
+  `Client::api`.
+
 ## 0.2.0
 
 The library is the same as in 0.1.0. It is the first version that the repository

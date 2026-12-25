@@ -8,6 +8,7 @@ use futures_util::future::BoxFuture;
 use crate::api::{Api, GetCurrentAccountResponse};
 use crate::auth::{Auth, Login};
 use crate::error::{Error, ServerError};
+use crate::history::{History, Moment};
 use crate::live::{
     Connection, Follow, FollowEvery, FollowTree, Live, Names, PATIENCE, another_answer, each,
 };
@@ -137,6 +138,28 @@ impl Client {
             variables: variables.into_iter().map(Into::into).collect(),
             patience: PATIENCE,
         }
+    }
+
+    /// Asks what some variables had in the past, from a moment on: a time, or a text
+    /// such as `2026-12-19`, which is then the start of that day at the plant. There
+    /// can be 100 variables at once.
+    ///
+    /// ```no_run
+    /// # async fn example(plant: cokuyo::Client) -> Result<(), cokuyo::Error> {
+    /// let speed = plant.history(["/north/pump1/speed"], "2026-12-01").every("1d").await?;
+    /// for day in &speed.series[0].intervals {
+    ///     println!("{:?}: up to {:?}", day.start, day.max);
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn history<V: Into<VariableRef>>(
+        &self,
+        variables: impl IntoIterator<Item = V>,
+        from: impl Into<Moment>,
+    ) -> History<'_> {
+        let variables = variables.into_iter().map(Into::into);
+        History::new(self, variables.collect(), from.into())
     }
 
     /// Writes a value to a variable.

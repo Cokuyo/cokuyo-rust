@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 use prost::Message;
 use prost::encoding::{WireType, decode_key, decode_varint};
 use reqwest::header::{ACCEPT, CONTENT_TYPE, DATE};
-use reqwest::{Method, Url, redirect};
+use reqwest::{Method, Response, Url, redirect};
 
 use crate::error::Error;
 use crate::tls::Tls;
@@ -72,6 +72,21 @@ pub struct Parameter {
 pub(crate) enum Kind {
     Number,
     Text,
+    /// The names of an enum, each with its number.
+    Name(&'static [(i32, &'static str)]),
+}
+
+impl Kind {
+    /// A number as it is written.
+    fn write(self, value: u64) -> String {
+        let name = match self {
+            Self::Name(names) => names
+                .iter()
+                .find(|(number, _)| i64::from(*number) == value.cast_signed()),
+            Self::Number | Self::Text => None,
+        };
+        name.map_or_else(|| value.to_string(), |(_, name)| (*name).to_owned())
+    }
 }
 
 impl Parameter {
@@ -101,7 +116,7 @@ fn find(
             WireType::Varint => {
                 let value = decode_varint(&mut message)?;
                 if is_it {
-                    found.push(value.to_string());
+                    found.push(kind.write(value));
                 }
             }
             WireType::LengthDelimited => {
@@ -114,9 +129,9 @@ fn find(
                     _ if !inside.is_empty() => find(inside, kind, content, found)?,
                     Kind::Text => found.push(String::from_utf8_lossy(content).into_owned()),
                     // Several numbers go one after the other.
-                    Kind::Number => {
+                    Kind::Number | Kind::Name(_) => {
                         while !content.is_empty() {
-                            found.push(decode_varint(&mut content)?.to_string());
+                            found.push(kind.write(decode_varint(&mut content)?));
                         }
                     }
                 }
@@ -205,11 +220,8 @@ impl Http {
         &self.tls
     }
 
-    pub(crate) async fn send<T: Call>(
-        &self,
-        request: &T,
-        token: Option<&str>,
-    ) -> Result<Answered<T::Answer>, Error> {
+    /// Sends a request, and waits until its answer starts.
+    async fn start<T: Call>(&self, request: &T, token: Option<&str>) -> Result<Response, Error> {
         let mut http = self.client.request(T::METHOD, url(&self.server, request)?);
         http = http.header(ACCEPT, PROTOBUF);
         if let Some(token) = token {
@@ -221,25 +233,59 @@ impl Http {
             http = http.header(CONTENT_TYPE, PROTOBUF);
             http = http.body(request.encode_to_vec());
         }
-        let failed = |error: reqwest::Error| match self.tls.take_refused() {
-            Some(fingerprint) => Error::Untrusted(fingerprint),
-            None if error.is_timeout() && !error.is_connect() => Error::Timeout,
-            None => Error::not_connected(&error),
-        };
-        let response = http.send().await.map_err(failed)?;
-
+        let response = http
+            .send()
+            .await
+            .map_err(|error| failed(&self.tls, &error))?;
         let status = response.status();
-        let header = |name| response.headers().get(name)?.to_str().ok();
-        let server_time = header(DATE).and_then(|date| httpdate::parse_http_date(date).ok());
-        let kind = header(CONTENT_TYPE).unwrap_or_default().to_owned();
-        let body = response.bytes().await.map_err(failed)?;
-        let of_kind = |wanted: &str| kind.starts_with(wanted);
-        if !status.is_success() {
-            return Err(match wire::Error::decode(body) {
-                Ok(error) if of_kind(PROTOBUF) => error.into(),
-                _ => Error::not_understood(format!("HTTP {status}, without an error of Cokuyo")),
-            });
+        if status.is_success() {
+            return Ok(response);
         }
+        let is_message = kind_of(&response).starts_with(PROTOBUF);
+        let body = response.bytes().await;
+        let body = body.map_err(|error| failed(&self.tls, &error))?;
+        Err(match wire::Error::decode(body) {
+            Ok(error) if is_message => error.into(),
+            _ => Error::not_understood(format!("HTTP {status}, without an error of Cokuyo")),
+        })
+    }
+
+    /// Asks for a file.
+    pub(crate) async fn download<T: Call>(
+        &self,
+        request: &T,
+        token: Option<&str>,
+    ) -> Result<Body, Error> {
+        let response = self.start(request, token).await?;
+        let kind = kind_of(&response);
+        // The page of something on the way that is not the server.
+        if ["text/html", PROTOBUF]
+            .iter()
+            .any(|other| kind.starts_with(other))
+        {
+            return Err(Error::not_understood(format!(
+                "it is of the type {kind:?}, and not a file"
+            )));
+        }
+        Ok(Body {
+            tls: Arc::clone(&self.tls),
+            response,
+        })
+    }
+
+    pub(crate) async fn send<T: Call>(
+        &self,
+        request: &T,
+        token: Option<&str>,
+    ) -> Result<Answered<T::Answer>, Error> {
+        let response = self.start(request, token).await?;
+        let date = response.headers().get(DATE);
+        let date = date.and_then(|date| date.to_str().ok());
+        let server_time = date.and_then(|date| httpdate::parse_http_date(date).ok());
+        let kind = kind_of(&response).to_owned();
+        let body = response.bytes().await;
+        let body = body.map_err(|error| failed(&self.tls, &error))?;
+        let of_kind = |wanted: &str| kind.starts_with(wanted);
         let answer = if of_kind(PROTOBUF) {
             T::Answer::decode(body).map_err(Error::not_understood)?
         } else if of_kind(YAML) {
@@ -254,6 +300,36 @@ impl Http {
             answer,
             server_time,
         })
+    }
+}
+
+/// Why a request had no answer, or not a whole one.
+fn failed(tls: &Tls, error: &reqwest::Error) -> Error {
+    match tls.take_refused() {
+        Some(fingerprint) => Error::Untrusted(fingerprint),
+        None if error.is_timeout() && !error.is_connect() => Error::Timeout,
+        None => Error::not_connected(error),
+    }
+}
+
+/// The media type of an answer.
+fn kind_of(response: &Response) -> &str {
+    let kind = response.headers().get(CONTENT_TYPE);
+    kind.and_then(|kind| kind.to_str().ok()).unwrap_or_default()
+}
+
+/// A file that arrives.
+pub(crate) struct Body {
+    tls: Arc<Tls>,
+    response: Response,
+}
+
+impl Body {
+    /// The next part, or `None` at the end.
+    pub(crate) async fn next(&mut self) -> Result<Option<Vec<u8>>, Error> {
+        let part = self.response.chunk().await;
+        let part = part.map_err(|error| failed(&self.tls, &error))?;
+        Ok(part.map(Into::into))
     }
 }
 
