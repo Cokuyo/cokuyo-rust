@@ -21,7 +21,8 @@ pub enum Error {
     /// Some folders cannot be followed, so none is.
     #[error("{} cannot be followed: {}", of_folders(.0.len()), first(.0))]
     Folders(Vec<(FolderRef, ServerError)>),
-    /// The write was sent, and no answer came in time: it may be done or not.
+    /// The write, or what a driver published, was sent and no answer came in time:
+    /// it may be done or not.
     /// Look at the variable, or at the machine, before writing again.
     #[error("nobody knows whether the write was done: the connection was lost before the answer")]
     WriteUnknown,
@@ -55,6 +56,11 @@ pub enum Error {
     /// there.
     #[error("the session store failed: {0}")]
     Store(Arc<std::io::Error>),
+    /// Another program connected with the token of the same External driver, which
+    /// takes one at a time. This one does not try again, or both would do it for
+    /// ever.
+    #[error("another program connected with the token of the same External driver")]
+    Replaced,
     /// None of the variables or folders is followed any more, because they were
     /// removed or the account may no longer view them.
     #[error("there is nothing left to follow")]

@@ -2,7 +2,7 @@
 
 The Rust SDK of [Cokuyo](https://github.com/Cokuyo), a SCADA platform. It
 follows, reads and writes the variables of a plant, gives their history, and
-administers it.
+administers it. It also connects a machine or a system of your own as a driver.
 
 ```rust
 use cokuyo::{Client, Login, News};
@@ -23,6 +23,36 @@ loop {
 
 It runs on [Tokio](https://tokio.rs). Until version 1.0, anything may change.
 
+## A driver of your own
+
+A program that reads a machine or a system by itself registers as an **External
+driver** in Cokuyo, which gives it a token. It uses only the variables in the table
+of that driver.
+
+```rust
+use cokuyo::{CommandNews, Driver};
+
+let oven = Driver::connect("https://planta-norte", token).await?;
+oven.publish("/north/oven/temperature", 21.5).await?;
+
+// What people and other programs write, to take it to the device.
+let mut commands = oven.commands(["/north/oven/target"]).await?;
+while let CommandNews::Command(command) = commands.next().await? {
+    match heat_to(&command.value.data).await {
+        Ok(()) => command.applied().await?,
+        Err(why) => command.failed(why).await?,
+    }
+}
+```
+
+- While the program is away, its variables are marked as not trusted, and whoever
+  writes one that it takes to the device is told at once.
+- `publish_all` gives up to 10,000 values at once, which is the fast way.
+- `set_quality` marks some variables when the device does not answer.
+- `publish(...).late()` gives old values, which only go to the history.
+- A driver has one program at a time. When another one connects with the same
+  token, this one gets `Error::Replaced` and does not try again.
+
 ## When the connection is lost
 
 The SDK connects again by itself, first after about a second and then less often,
@@ -36,6 +66,10 @@ up to every 30 seconds.
   never done twice. After that it is `Error::WriteUnknown`: it may be done or not.
 - **A write that the server refused** is never sent again by itself. After an
   order of 50 and another of 60, a late 50 would win.
+- **What a driver publishes** is numbered, and is sent again for 10 seconds or for
+  as long as the program says. It is stored in order and never twice. Then the
+  driver gives back the quality that its variables had, and takes its commands
+  again.
 
 To go on after a restart of the program, keep `FollowingEvery::last_seq` with your
 own data and give it to `follow_every(...).after(seq)`. The SDK keeps nothing on
@@ -89,6 +123,13 @@ They read the address, the token and the fingerprint of the key from
 cargo run --example watch -- /north/line1/temperature
 cargo run --example write -- /north/pump1/speed 1200
 cargo run --example count -- /north/line1/boxes
+```
+
+`driver` is a simulated oven, whose token is that of an External driver with
+`/north/oven/*` in its table:
+
+```sh
+cargo run --example driver -- /north/oven
 ```
 
 ## License

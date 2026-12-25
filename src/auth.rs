@@ -28,6 +28,7 @@ pub struct Login(How);
 #[derive(Clone)]
 enum How {
     Service(SecretString),
+    Driver(SecretString),
     Person {
         password: Option<(String, SecretString)>,
         store: Option<Arc<dyn SessionStore>>,
@@ -38,6 +39,11 @@ impl Login {
     /// With the token of a service account, as programs do.
     pub fn service_token(token: impl Into<String>) -> Self {
         Self(How::Service(token.into().into()))
+    }
+
+    /// With the token of an External driver.
+    pub(crate) fn driver(token: impl Into<String>) -> Self {
+        Self(How::Driver(token.into().into()))
     }
 
     /// With the email and the password of a person.
@@ -169,6 +175,20 @@ struct Current {
     is_only_here: bool,
 }
 
+impl Current {
+    /// Of a program, which logs in again with its token.
+    fn use_session(
+        &mut self,
+        session: Option<wire::Session>,
+        server_time: Option<SystemTime>,
+    ) -> Result<Token, Error> {
+        let now = server_time.unwrap_or_else(SystemTime::now);
+        let token = Token::new(&given(session)?, now);
+        self.token = Some(token.clone());
+        Ok(token)
+    }
+}
+
 impl Auth {
     /// Logs in.
     pub(crate) async fn new(
@@ -245,11 +265,15 @@ impl Auth {
                     client: self.kind.into(),
                 };
                 let answered = self.http.send(&request, None).await?;
-                let session = given(answered.answer.session)?;
-                let now = answered.server_time.unwrap_or_else(SystemTime::now);
-                let token = Token::new(&session, now);
-                current.token = Some(token.clone());
-                Ok(token)
+                current.use_session(answered.answer.session, answered.server_time)
+            }
+            How::Driver(token) => {
+                let request = wire::LoginDriverRequest {
+                    token: token.expose_secret().to_owned(),
+                    client: self.kind.into(),
+                };
+                let answered = self.http.send(&request, None).await?;
+                current.use_session(answered.answer.session, answered.server_time)
             }
             How::Person { .. } => self.next_session(&mut current, refused).await,
         }
@@ -320,7 +344,7 @@ impl Auth {
     fn store(&self) -> Option<&Arc<dyn SessionStore>> {
         match &self.login {
             How::Person { store, .. } => store.as_ref(),
-            How::Service(_) => None,
+            How::Service(_) | How::Driver(_) => None,
         }
     }
 

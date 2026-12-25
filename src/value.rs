@@ -224,6 +224,16 @@ impl Quality {
     pub fn is_good(self) -> bool {
         self == Self::Good
     }
+
+    /// The numbers of the protocol for it and for its reason.
+    pub(crate) fn parts(self) -> (i32, i32) {
+        let (quality, reason) = match self {
+            Self::Good => (wire::Quality::Good, None),
+            Self::Uncertain(reason) => (wire::Quality::Uncertain, reason),
+            Self::Bad(reason) => (wire::Quality::Bad, reason),
+        };
+        (quality.into(), reason.unwrap_or_default().into())
+    }
 }
 
 /// A value of a variable.

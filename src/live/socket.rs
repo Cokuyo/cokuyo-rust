@@ -105,9 +105,10 @@ impl Failure {
                 Then::WithAnotherToken,
             ),
             GoodbyeReason::PermissionsChanged => (
-                because("the permissions of the account changed"),
+                because("the permissions of the account or of the driver changed"),
                 Then::AtOnce,
             ),
+            GoodbyeReason::Replaced => (Error::Replaced, Then::Stop),
             GoodbyeReason::ShuttingDown => (because("the server is stopping"), Then::AtOnce),
             GoodbyeReason::TooSlow => (
                 because("this program did not take what the server sent"),
@@ -135,6 +136,8 @@ pub(super) struct Socket {
     /// The largest message that the server takes, in bytes.
     max_message: usize,
     pub(super) token: Token,
+    /// The last of what a driver published that is stored.
+    pub(super) last_publish: u64,
 }
 
 impl Socket {
@@ -178,6 +181,7 @@ impl Socket {
             silence: CONNECTING,
             max_message: usize::MAX,
             token,
+            last_publish: 0,
         };
         socket.send(Sent::Hello(wire::Hello {
             protocol: Some(PROTOCOL),
@@ -191,6 +195,7 @@ impl Socket {
                 other => tracing::debug!(?other, "the server said something before Welcome"),
             }
         };
+        socket.last_publish = welcome.last_publish.unwrap_or_default();
         let limits = welcome.limits.unwrap_or_default();
         let interval = match limits.ping_interval_ms {
             0 => PING_INTERVAL,

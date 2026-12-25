@@ -10,6 +10,7 @@ license.
 proto/               the definitions of the protocol: a submodule, pinned to a release
 build/               writes the messages and the REST calls from them, at each build
 src/client.rs        Client, and reading and writing
+src/driver.rs        Driver, the program of an External driver
 src/auth.rs          logging in, sessions and the store that several programs share
 src/tls.rs           which servers are trusted
 src/rest.rs          the request channel
@@ -18,7 +19,9 @@ src/history.rs       the past values, and their download
 src/live/            the live channel
   manager.rs         one task that keeps the connection and connects again
   socket.rs          one connection, from Hello to Goodbye
-  latest.rs every.rs tree.rs   what each kind of subscription does with its news
+  latest.rs every.rs tree.rs commands.rs   what each kind of subscription does
+                     with its news
+  publisher.rs       what a driver publishes, by number
 src/tests/           tests against a simulated server that cuts the connection
 examples/            programs that connect to a real server
 ```
@@ -29,6 +32,8 @@ examples/            programs that connect to a real server
   A change there needs a test that cuts the connection.
 - A write that the server refused is never sent again. A write whose answer never
   came is never reported as done, or as not done.
+- What a driver publishes keeps its order and its number. A number is not used
+  again until every answer to the message that had it has arrived.
 - A refresh token works only once. What uses one runs to its end, with the store
   locked, also when nobody waits for it.
 - No `unwrap`, `expect` or `panic!` outside tests, and no silent errors.
