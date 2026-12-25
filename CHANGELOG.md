@@ -5,6 +5,9 @@
 - `Client::follow_alarms`: the alarms of a folder that need attention, kept up to date.
 - `Client::acknowledge`, `shelve`, `unshelve`, `take_out_of_service` and
   `put_back_in_service`.
+- Who is told of the alarms, in `Client::api`: notifiers, notification groups and
+  notification rules.
+- The secrets of integrations and notifiers are no longer in the `Debug` of their requests.
 
 ## 0.5.0
 
