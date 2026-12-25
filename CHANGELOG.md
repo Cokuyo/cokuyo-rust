@@ -5,6 +5,8 @@
 - The plant gateways, in `Client::api`: they are added, shown and removed, and a new code
   lets another computer take the place of one.
 - `gateway` of an integration says in which gateway it runs, and its state may be `Offline`.
+- `buffer` of a gateway: how it keeps on disk what it cannot send without a connection, and
+  how full that is.
 
 ## 0.6.0
 
