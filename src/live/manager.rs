@@ -492,6 +492,7 @@ impl Manager {
             Received::Reply(_) => None,
             Received::Update(update) => Some(update.subscription),
             Received::TreeUpdate(update) => Some(update.subscription),
+            Received::AlarmUpdate(update) => Some(update.subscription),
             Received::Gap(gap) => Some(gap.subscription),
             Received::Stored(stored) => {
                 self.published(line, stored.number, Ok(stored.unknown_variables.clone()));

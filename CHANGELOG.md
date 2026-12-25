@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- `Client::follow_alarms`: the alarms of a folder that need attention, kept up to date.
+- `Client::acknowledge`, `shelve`, `unshelve`, `take_out_of_service` and
+  `put_back_in_service`.
+
 ## 0.5.0
 
 - `Client::events`: what happened in the plant, with the audit trail, in pages or as a

@@ -1,6 +1,6 @@
 [package]
 name = "cokuyo"
-version = "0.5.0"
+version = "0.6.0"
 description = "Client of the Cokuyo SCADA platform: follow, read and write the variables of a plant, and administer it."
 edition = "2024"
 rust-version = "1.94"

@@ -21,10 +21,10 @@ pub enum Error {
     /// Some folders cannot be followed, so none is.
     #[error("{} cannot be followed: {}", of_folders(.0.len()), first(.0))]
     Folders(Vec<(FolderRef, ServerError)>),
-    /// The write, or what a driver published, was sent and no answer came in time:
-    /// it may be done or not.
+    /// The write, what a driver published or what was asked of some alarms was sent and
+    /// no answer came in time: it may be done or not.
     /// Look at the variable, or at the machine, before writing again.
-    #[error("nobody knows whether the write was done: the connection was lost before the answer")]
+    #[error("nobody knows whether it was done: the connection was lost before the answer")]
     WriteUnknown,
     /// It could not be asked, so it was not done. It has the reason, such as a
     /// network that is down.

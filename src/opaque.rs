@@ -4,9 +4,10 @@ use std::fmt;
 
 use crate::api::{Api, Pages};
 use crate::{
-    Client, ClientBuilder, Commands, Driver, EventPages, Events, Follow, FollowEvery, FollowTree,
-    Following, FollowingEvery, FollowingTree, History, HistoryFile, HistoryValues, Login, Publish,
-    Read, Session, TakingCommands, VerifyEvents, Write,
+    Acknowledge, ActOnAlarms, Client, ClientBuilder, Commands, Driver, EventPages, Events, Follow,
+    FollowAlarms, FollowEvery, FollowTree, Following, FollowingAlarms, FollowingEvery,
+    FollowingTree, History, HistoryFile, HistoryValues, Login, Publish, Read, Session,
+    TakingCommands, VerifyEvents, Write,
 };
 
 macro_rules! opaque {
@@ -20,6 +21,8 @@ macro_rules! opaque {
 }
 
 opaque!(
+    Acknowledge<'_>,
+    ActOnAlarms<'_>,
     Api<'_>,
     Client,
     ClientBuilder,
@@ -28,9 +31,11 @@ opaque!(
     EventPages,
     Events<'_>,
     Follow<'_>,
+    FollowAlarms<'_>,
     FollowEvery<'_>,
     FollowTree<'_>,
     Following,
+    FollowingAlarms,
     FollowingEvery,
     FollowingTree,
     History<'_>,

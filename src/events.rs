@@ -108,13 +108,26 @@ pub struct EventObject {
     pub name: String,
 }
 
-fn some(text: String) -> Option<String> {
+pub(crate) fn some(text: String) -> Option<String> {
     Some(text).filter(|text| !text.is_empty())
+}
+
+impl EventAuthor {
+    pub(crate) fn read(author: wire::EventAuthor) -> Self {
+        Self {
+            kind: author.kind(),
+            place: author.place(),
+            id: author.id,
+            name: some(author.name),
+            address: some(author.address),
+            place_id: author.place_id,
+            place_name: some(author.place_name),
+        }
+    }
 }
 
 impl Event {
     fn read(event: wire::Event) -> Self {
-        let author = event.author.clone().unwrap_or_default();
         Self {
             category: event.category(),
             priority: Some(event.priority())
@@ -123,15 +136,7 @@ impl Event {
             journal: event.journal(),
             time: time(event.time_us),
             happened: event.happened_us.map(time),
-            author: EventAuthor {
-                kind: author.kind(),
-                place: author.place(),
-                id: author.id,
-                name: some(author.name),
-                address: some(author.address),
-                place_id: author.place_id,
-                place_name: some(author.place_name),
-            },
+            author: EventAuthor::read(event.author.unwrap_or_default()),
             kind: event.kind,
             path: some(event.path),
             variable: event.variable,
