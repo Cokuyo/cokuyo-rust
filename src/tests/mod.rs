@@ -2,6 +2,7 @@
 //! cuts the connection when it is worst.
 
 mod driver;
+mod events;
 mod history;
 mod live;
 mod plant;

@@ -28,6 +28,8 @@
 //! - [`Client::read`] and [`Client::write`] do it once.
 //! - [`Client::history`] gives what they had in the past, for a chart, a report or a
 //!   file.
+//! - [`Client::events`] searches what happened: alarms, what the server and its
+//!   integrations did, and who changed what.
 //! - [`Client::api`] has the rest of the API: the tree, users, roles, service
 //!   accounts, integrations and settings.
 //!
@@ -39,6 +41,7 @@ mod auth;
 mod client;
 mod driver;
 mod error;
+mod events;
 mod history;
 mod live;
 mod opaque;
@@ -67,6 +70,11 @@ pub use auth::{Login, Session, SessionStore};
 pub use client::{Client, ClientBuilder, Read, Write};
 pub use driver::{Driver, Publish};
 pub use error::{Error, ServerError, Target};
+pub use events::{
+    AlarmPriority, ChainProblem, Event, EventAuthor, EventAuthorKind, EventCategory,
+    EventChainProblemKind, EventJournal, EventObject, EventPages, EventPlace, Events, Verified,
+    VerifyEvents,
+};
 pub use history::{
     History, HistoryFile, HistoryFormat, HistoryGap, HistoryInterval, HistorySeries, HistoryValues,
     Moment, Past,
