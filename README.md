@@ -1,7 +1,8 @@
 # cokuyo
 
 The Rust SDK of [Cokuyo](https://github.com/Cokuyo), a SCADA platform. It
-follows, reads and writes the variables of a plant, and administers it.
+follows, reads and writes the variables of a plant, gives their history, and
+administers it.
 
 ```rust
 use cokuyo::{Client, Login, News};
@@ -52,10 +53,28 @@ let plant = Client::builder("planta-norte").trust_authorities(pem);
 let plant = Client::builder("planta-norte").trust_key("3F:0A:...".parse()?);
 ```
 
+## The history
+
+```rust
+// What each hour was like, since the first of December at the plant.
+let speed = plant.history(["/north/pump1/speed"], "2026-12-01").every("1h").await?;
+
+// The same as a file, for another program.
+let mut file = plant.history(["/north/pump1/speed"], "2026-12-01")
+    .download(HistoryFormat::Parquet).await?;
+while let Some(part) = file.next().await? {
+    disk.write_all(&part)?;
+}
+```
+
+Without `every`, it gives what a chart needs: each value of the variables that have
+few, and intervals of the others. `values` gives each one, in pages. When a download
+is cut, it ends with an error, so a part of the file is never taken for the whole.
+
 ## The rest of the API
 
-`Client::api` has the tree of variables, users, roles, service accounts and
-settings. It is generated from the
+`Client::api` has the tree of variables, users, roles, service accounts,
+integrations and settings. It is generated from the
 [definitions of the protocol](https://github.com/Cokuyo/cokuyo-proto).
 
 With the feature `json`, those messages can be written and read with serde, as the

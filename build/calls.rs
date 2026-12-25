@@ -47,12 +47,19 @@ pub(crate) fn read(pool: &DescriptorPool) -> Result<Vec<Call>> {
     for service in pool.services() {
         for rpc in service.methods() {
             let name = rpc.full_name().to_owned();
-            let is_offered = !BY_HAND.contains(&service.name());
+            let is_offered = !BY_HAND.contains(&service.name()) && !gives_a_file(&rpc);
             let call = call(pool, rpc, is_offered).map_err(|error| format!("{name}: {error}"))?;
             calls.push(call);
         }
     }
     Ok(calls)
+}
+
+/// Whether the answer is a file, which comes part by part and not as a message.
+fn gives_a_file(rpc: &MethodDescriptor) -> bool {
+    let answer = rpc.output();
+    let mut fields = answer.fields();
+    fields.any(|field| field.kind() == Kind::Bytes)
 }
 
 fn call(pool: &DescriptorPool, rpc: MethodDescriptor, is_offered: bool) -> Result<Call> {
@@ -166,7 +173,8 @@ impl Call {
                 "    fn yaml(&self) -> Option<&str> {{ Some(&self.{field}) }}"
             )?;
         }
-        if let Some(field) = &self.response_body {
+        let yaml = self.response_body.as_ref();
+        if let Some(field) = yaml.filter(|_| !gives_a_file(&self.rpc)) {
             writeln!(
                 code,
                 "    fn of_yaml({field}: String) -> Option<Self::Answer> \
@@ -223,11 +231,18 @@ impl Call {
 }
 
 /// How a parameter is written, in Rust.
-fn kind(parameter: &Parameter) -> Result<&'static str> {
+fn kind(parameter: &Parameter) -> Result<String> {
     let field = parameter.fields.last().ok_or("a parameter has no field")?;
     match field.kind() {
-        Kind::Uint32 | Kind::Uint64 => Ok("Kind::Number"),
-        Kind::String => Ok("Kind::Text"),
+        Kind::Uint32 | Kind::Uint64 => Ok("Kind::Number".to_owned()),
+        Kind::String => Ok("Kind::Text".to_owned()),
+        Kind::Enum(names) => {
+            let values = names.values();
+            let values: Vec<_> = values
+                .map(|value| (value.number(), value.name().to_owned()))
+                .collect();
+            Ok(format!("Kind::Name(&{values:?})"))
+        }
         other => Err(format!(
             "the field {} is of the type {other:?}, which no path or query can have yet",
             parameter.name

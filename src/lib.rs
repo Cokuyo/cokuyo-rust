@@ -26,13 +26,16 @@
 //! - [`Client::follow_every`] gives every change, in order, as programs that count
 //!   or copy need.
 //! - [`Client::read`] and [`Client::write`] do it once.
+//! - [`Client::history`] gives what they had in the past, for a chart, a report or a
+//!   file.
 //! - [`Client::api`] has the rest of the API: the tree, users, roles, service
-//!   accounts and settings.
+//!   accounts, integrations and settings.
 
 pub mod api;
 mod auth;
 mod client;
 mod error;
+mod history;
 mod live;
 mod opaque;
 mod rest;
@@ -59,6 +62,10 @@ mod wire {
 pub use auth::{Login, Session, SessionStore};
 pub use client::{Client, ClientBuilder, Read, Write};
 pub use error::{Error, ServerError, Target};
+pub use history::{
+    History, HistoryFile, HistoryFormat, HistoryGap, HistoryInterval, HistorySeries, HistoryValues,
+    Moment, Past,
+};
 pub use live::{
     Batch, Change, Connection, EveryNews, Follow, FollowEvery, FollowTree, Following,
     FollowingEvery, FollowingTree, News, TreeNews,

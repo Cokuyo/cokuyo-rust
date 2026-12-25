@@ -14,6 +14,7 @@ src/auth.rs          logging in, sessions and the store that several programs sh
 src/tls.rs           which servers are trusted
 src/rest.rs          the request channel
 src/api.rs           the generated calls of Client::api
+src/history.rs       the past values, and their download
 src/live/            the live channel
   manager.rs         one task that keeps the connection and connects again
   socket.rs          one connection, from Hello to Goodbye

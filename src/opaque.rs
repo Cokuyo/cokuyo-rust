@@ -5,7 +5,7 @@ use std::fmt;
 use crate::api::{Api, Pages};
 use crate::{
     Client, ClientBuilder, Follow, FollowEvery, FollowTree, Following, FollowingEvery,
-    FollowingTree, Login, Read, Session, Write,
+    FollowingTree, History, HistoryFile, HistoryValues, Login, Read, Session, Write,
 };
 
 macro_rules! opaque {
@@ -28,6 +28,9 @@ opaque!(
     Following,
     FollowingEvery,
     FollowingTree,
+    History<'_>,
+    HistoryFile,
+    HistoryValues,
     Login,
     Read<'_>,
     Session,

@@ -11,7 +11,7 @@ use tokio::sync::Mutex;
 use tokio::time::Instant;
 
 use crate::error::{Error, ServerError};
-use crate::rest::{Answered, Call, Http};
+use crate::rest::{Answered, Body, Call, Http};
 use crate::value::time;
 use crate::wire::{self, ClientKind, ErrorCode};
 
@@ -345,6 +345,18 @@ impl Auth {
     /// Asks something as whoever is logged in.
     pub(crate) async fn call<T: Call>(self: &Arc<Self>, request: &T) -> Result<T::Answer, Error> {
         Ok(self.send(request).await?.answer)
+    }
+
+    /// Asks for a file as whoever is logged in.
+    pub(crate) async fn download<T: Call>(self: &Arc<Self>, request: &T) -> Result<Body, Error> {
+        let token = self.token(None).await?;
+        match self.http.download(request, Some(token.secret())).await {
+            Err(error) if error.is_of_the_token() => {
+                let token = self.token(Some(token.secret())).await?;
+                self.http.download(request, Some(token.secret())).await
+            }
+            started => started,
+        }
     }
 
     async fn send<T: Call>(self: &Arc<Self>, request: &T) -> Result<Answered<T::Answer>, Error> {

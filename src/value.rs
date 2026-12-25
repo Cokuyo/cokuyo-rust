@@ -113,6 +113,17 @@ pub enum Data {
 }
 
 impl Data {
+    /// `None` when it is of a type that this version does not know.
+    pub(crate) fn read(data: wire::Data) -> Option<Self> {
+        use wire::data::Data as Wire;
+        Some(match data.data? {
+            Wire::IntValue(value) => Self::Int(value),
+            Wire::FloatValue(value) => Self::Float(value),
+            Wire::BoolValue(value) => Self::Bool(value),
+            Wire::TextValue(value) => Self::Text(value),
+        })
+    }
+
     /// The number, when it is one, of either type.
     pub fn as_f64(&self) -> Option<f64> {
         match self {
@@ -198,6 +209,17 @@ pub enum Quality {
 }
 
 impl Quality {
+    pub(crate) fn read(quality: i32, reason: i32) -> Self {
+        let reason = Reason::try_from(reason).ok();
+        let reason = reason.filter(|reason| *reason != Reason::Unspecified);
+        match wire::Quality::try_from(quality) {
+            Ok(wire::Quality::Good) => Self::Good,
+            Ok(wire::Quality::Uncertain) => Self::Uncertain(reason),
+            // One that is not known is never shown as good.
+            Ok(wire::Quality::Bad | wire::Quality::Unspecified) | Err(_) => Self::Bad(reason),
+        }
+    }
+
     /// Whether it is good.
     pub fn is_good(self) -> bool {
         self == Self::Good
@@ -220,25 +242,10 @@ pub struct Value {
 impl Value {
     /// `None` when its data is of a type that this version does not know.
     pub(crate) fn read(value: wire::Value) -> Option<Self> {
-        use wire::data::Data as Wire;
-        let data = match value.data?.data? {
-            Wire::IntValue(value) => Data::Int(value),
-            Wire::FloatValue(value) => Data::Float(value),
-            Wire::BoolValue(value) => Data::Bool(value),
-            Wire::TextValue(value) => Data::Text(value),
-        };
-        let reason = Reason::try_from(value.reason).ok();
-        let reason = reason.filter(|reason| *reason != Reason::Unspecified);
-        let quality = match wire::Quality::try_from(value.quality) {
-            Ok(wire::Quality::Good) => Quality::Good,
-            Ok(wire::Quality::Uncertain) => Quality::Uncertain(reason),
-            // One that is not known is never shown as good.
-            Ok(wire::Quality::Bad | wire::Quality::Unspecified) | Err(_) => Quality::Bad(reason),
-        };
         Some(Self {
-            data,
+            data: Data::read(value.data?)?,
             time: time(value.source_time_us),
-            quality,
+            quality: Quality::read(value.quality, value.reason),
         })
     }
 }
