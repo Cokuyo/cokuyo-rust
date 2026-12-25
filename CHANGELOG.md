@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+
+- Finding variables and putting them in order, in `Client::api`: `find_variables`.
+- `browse` can give only the folders, and says how much each one has inside.
+- `import_namespace` can only check a YAML, without changing anything, and says how much it
+  creates.
+- `Client::account` also gives the email, the roles and the preferences of a person, and
+  `Client::change_preferences` changes their language and theme.
+- `ServerError` has the `reason` of the error and its `details`, for a program that explains
+  it in another language.
+
 ## 0.7.0
 
 - The plant gateways, in `Client::api`: they are added, shown and removed, and a new code

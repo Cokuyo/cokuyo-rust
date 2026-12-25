@@ -1,3 +1,5 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
+# `ServerError` has 136 bytes, and is in a box wherever it goes with every result.
+large-error-threshold = 137

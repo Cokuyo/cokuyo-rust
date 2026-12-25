@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 use futures_util::future::BoxFuture;
 
 use crate::alarms::{Acknowledge, ActOnAlarms};
-use crate::api::{Api, GetCurrentAccountResponse};
+use crate::api::{Api, GetCurrentAccountResponse, Preferences};
 use crate::auth::{Auth, Login};
 use crate::driver::Driver;
 use crate::error::{Error, ServerError};
@@ -358,6 +358,19 @@ impl Client {
     /// Why the server refused it, or why it could not be asked.
     pub async fn change_password(&self, old: &str, new: &str) -> Result<(), Error> {
         self.auth.change_password(old, new).await
+    }
+
+    /// Changes how the person who is logged in wants to see Cokuyo: the language and
+    /// the theme. What is left out is that of their browser from now on.
+    ///
+    /// # Errors
+    ///
+    /// Why the server refused it, or why it could not be asked.
+    pub async fn change_preferences(&self, preferences: Preferences) -> Result<(), Error> {
+        let request = wire::ChangePreferencesRequest {
+            preferences: Some(preferences),
+        };
+        self.auth.call(&request).await.map(drop)
     }
 
     /// Ends the session, and removes it from its store.

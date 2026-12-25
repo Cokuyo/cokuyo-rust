@@ -30,7 +30,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     config
         .enum_attribute(".cokuyo.v1", "#[non_exhaustive]")
         // Printing one by mistake would leave a password or a token in a log.
-        .skip_debug(&secrets);
+        .skip_debug(&secrets)
+        // Smaller than the other kind of map, and always in the same order.
+        .btree_map(["."]);
     config.compile_fds(descriptors.clone())?;
     write_json(&descriptors.encode_to_vec())?;
 
@@ -46,6 +48,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 fn write_json(descriptors: &[u8]) -> Result<(), Box<dyn Error>> {
     pbjson_build::Builder::new()
         .register_descriptors(descriptors)?
+        .btree_map(["."])
         .build(&[".cokuyo.v1"])?;
     Ok(())
 }

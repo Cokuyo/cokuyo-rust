@@ -1,12 +1,13 @@
 //! What can go wrong.
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
 use crate::tls::Fingerprint;
 use crate::value::{FolderRef, VariableRef};
-use crate::wire::{self, ErrorCode};
+use crate::wire::{self, ErrorCode, ErrorReason};
 
 /// Why something was not done.
 #[derive(Debug, Clone, thiserror::Error)]
@@ -144,6 +145,13 @@ pub struct ServerError {
     pub code: ErrorCode,
     /// An explanation in English, for people.
     pub message: String,
+    /// What exactly is wrong, for a program that explains it in the language of its user.
+    /// `None` when the server gave no reason, or one that is newer than the client: the
+    /// message is what there is to show then.
+    pub reason: Option<ErrorReason>,
+    /// What explains the reason, such as `most` with `32`. The comment of each reason
+    /// says which it has.
+    pub details: BTreeMap<String, String>,
     /// What it is about, when it is about one thing.
     pub target: Option<Target>,
     /// Whether the same may simply be asked again. The SDK never does it by
@@ -204,6 +212,11 @@ impl From<wire::Error> for ServerError {
                 Ok(code) => code,
             },
             message: error.message,
+            reason: match ErrorReason::try_from(error.reason) {
+                Ok(ErrorReason::Unspecified) | Err(_) => None,
+                Ok(reason) => Some(reason),
+            },
+            details: error.details,
             target,
             is_retryable: error.retryable,
             retry_after: error
@@ -221,6 +234,8 @@ impl ServerError {
         Self {
             code,
             message: message.to_owned(),
+            reason: None,
+            details: BTreeMap::new(),
             target: None,
             is_retryable: false,
             retry_after: None,

@@ -71,6 +71,7 @@ pub struct Parameter {
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Kind {
     Number,
+    Boolean,
     Text,
     /// The names of an enum, each with its number.
     Name(&'static [(i32, &'static str)]),
@@ -83,6 +84,7 @@ impl Kind {
             Self::Name(names) => names
                 .iter()
                 .find(|(number, _)| i64::from(*number) == value.cast_signed()),
+            Self::Boolean => return (value != 0).to_string(),
             Self::Number | Self::Text => None,
         };
         name.map_or_else(|| value.to_string(), |(_, name)| (*name).to_owned())
@@ -129,7 +131,7 @@ fn find(
                     _ if !inside.is_empty() => find(inside, kind, content, found)?,
                     Kind::Text => found.push(String::from_utf8_lossy(content).into_owned()),
                     // Several numbers go one after the other.
-                    Kind::Number | Kind::Name(_) => {
+                    Kind::Number | Kind::Boolean | Kind::Name(_) => {
                         while !content.is_empty() {
                             found.push(kind.write(decode_varint(&mut content)?));
                         }

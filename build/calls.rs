@@ -235,6 +235,7 @@ fn kind(parameter: &Parameter) -> Result<String> {
     let field = parameter.fields.last().ok_or("a parameter has no field")?;
     match field.kind() {
         Kind::Uint32 | Kind::Uint64 => Ok("Kind::Number".to_owned()),
+        Kind::Bool => Ok("Kind::Boolean".to_owned()),
         Kind::String => Ok("Kind::Text".to_owned()),
         Kind::Enum(names) => {
             let values = names.values();
@@ -288,7 +289,8 @@ pub(crate) fn messages(pool: &DescriptorPool, calls: &[Call]) -> Result<String> 
 }
 
 fn reach(message: &MessageDescriptor, names: &mut BTreeSet<String>) {
-    if !names.insert(message.name().to_owned()) {
+    // A map is of the standard library.
+    if message.is_map_entry() || !names.insert(message.name().to_owned()) {
         return;
     }
     if message.oneofs().any(|oneof| !oneof.is_synthetic()) {
