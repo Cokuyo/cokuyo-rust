@@ -7,6 +7,8 @@
 - `gateway` of an integration says in which gateway it runs, and its state may be `Offline`.
 - `buffer` of a gateway: how it keeps on disk what it cannot send without a connection, and
   how full that is.
+- The update of a gateway from its server: `create_release` and `add_release_part` give the
+  server the file, and `start_gateway_update` takes a gateway to it.
 
 ## 0.6.0
 
