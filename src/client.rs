@@ -9,6 +9,7 @@ use crate::api::{Api, GetCurrentAccountResponse};
 use crate::auth::{Auth, Login};
 use crate::driver::Driver;
 use crate::error::{Error, ServerError};
+use crate::events::{EventJournal, Events, VerifyEvents};
 use crate::history::{History, Moment};
 use crate::live::{
     Connection, Follow, FollowEvery, FollowTree, Live, Names, PATIENCE, another_answer, each,
@@ -177,6 +178,44 @@ impl Client {
     ) -> History<'_> {
         let variables = variables.into_iter().map(Into::into);
         History::new(self, variables.collect(), from.into())
+    }
+
+    /// Searches what happened in the plant: alarms, the state of the server and its
+    /// integrations, and the audit trail, which says who did what.
+    ///
+    /// ```no_run
+    /// # async fn example(plant: cokuyo::Client) -> Result<(), cokuyo::Error> {
+    /// let writes = plant.events().kinds(["write"]).about("/north").since("2026-12-01");
+    /// for event in writes.await? {
+    ///     println!("{:?}: {:?} wrote {:?}", event.time, event.author.name, event.after);
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn events(&self) -> Events<'_> {
+        Events::new(self)
+    }
+
+    /// Checks that nobody changed or took out an entry of a journal of events, such as
+    /// the audit trail.
+    ///
+    /// Each entry has the hash of the one before, so a change breaks the chain. Whoever
+    /// can write on the disk of the server could make the whole chain again: that is
+    /// found only with a [`Verified::last`](crate::Verified::last) that was kept
+    /// somewhere else, given to [`since`](VerifyEvents::since).
+    ///
+    /// ```no_run
+    /// # async fn example(plant: cokuyo::Client) -> Result<(), cokuyo::Error> {
+    /// let trail = plant.verify_events(cokuyo::EventJournal::Audit).await?;
+    /// match trail.problem {
+    ///     None => println!("{} entries are good, up to {}", trail.entries, trail.last),
+    ///     Some(problem) => println!("entry {}: {}", problem.first, problem.message),
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn verify_events(&self, journal: EventJournal) -> VerifyEvents<'_> {
+        VerifyEvents::new(self, journal)
     }
 
     /// Writes a value to a variable.

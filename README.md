@@ -105,6 +105,25 @@ Without `every`, it gives what a chart needs: each value of the variables that h
 few, and intervals of the others. `values` gives each one, in pages. When a download
 is cut, it ends with an error, so a part of the file is never taken for the whole.
 
+## What happened
+
+```rust
+let writes = plant.events().kinds(["write"]).about("/north").since("2026-12-01").await?;
+for event in &writes {
+    println!("{:?} wrote {:?} in {:?}", event.author.name, event.after, event.path);
+}
+
+let trail = plant.verify_events(EventJournal::Audit).await?;
+```
+
+The newest come first, 100 unless `limit` says another number. `pages` gives all of
+them and `download` a file. The account gets only what it may read: writes, changes of
+the configuration and logins need the permission `Audit`.
+
+`verify_events` checks that nobody changed or took out an entry. Keep `trail.last`
+somewhere outside the server and give it to `since` the next time: then not even
+whoever can write on its disk can make up another trail.
+
 ## The rest of the API
 
 `Client::api` has the tree of variables, users, roles, service accounts,

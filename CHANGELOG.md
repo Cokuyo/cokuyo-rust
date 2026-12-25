@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- `Client::events`: what happened in the plant, with the audit trail, in pages or as a
+  CSV or Parquet file.
+- `Client::verify_events`: checks that nobody changed a journal of events.
+
 ## 0.4.0
 
 - `Driver`, the program of an External driver: it publishes values and qualities,

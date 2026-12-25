@@ -42,7 +42,7 @@ impl From<String> for Moment {
 }
 
 impl Moment {
-    fn into_text(self) -> String {
+    pub(crate) fn into_text(self) -> String {
         match self {
             Self::Time(time) => in_utc(micros(time)),
             Self::Text(text) => text,
@@ -290,9 +290,9 @@ impl<'a> History<'a> {
             time_zone: self.request.time_zone,
             format: format.into(),
         };
-        Ok(HistoryFile {
-            body: self.client.auth().download(&request).await?,
-        })
+        Ok(HistoryFile::new(
+            self.client.auth().download(&request).await?,
+        ))
     }
 }
 
@@ -343,12 +343,17 @@ impl HistoryValues {
     }
 }
 
-/// A file that is being downloaded. It comes from [`History::download`].
+/// A file that is being downloaded. It comes from [`History::download`] and
+/// [`Events::download`](crate::Events::download).
 pub struct HistoryFile {
     body: Body,
 }
 
 impl HistoryFile {
+    pub(crate) const fn new(body: Body) -> Self {
+        Self { body }
+    }
+
     /// The next part of the file, or `None` at its end. Until then, the file is not
     /// whole.
     ///
