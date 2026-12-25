@@ -14,6 +14,9 @@ const SECRETS: [&str; 6] = [
     "token",
 ];
 
+/// The secret of a plugin, whose field is not called as one.
+const SECRET: &str = "SecretValue";
+
 /// Those with a secret, also inside another message.
 pub(crate) fn messages(pool: &DescriptorPool) -> Vec<String> {
     let mut found = HashSet::new();
@@ -25,7 +28,7 @@ pub(crate) fn messages(pool: &DescriptorPool) -> Vec<String> {
                 Kind::Message(inside) => found.contains(inside.full_name()),
                 _ => false,
             });
-            if holds {
+            if holds || message.name() == SECRET {
                 found.insert(message.full_name().to_owned());
             }
         }

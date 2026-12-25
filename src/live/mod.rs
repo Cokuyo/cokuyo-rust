@@ -1,5 +1,6 @@
 //! The live channel: what the program follows, and what it reads and writes.
 
+mod alarms;
 mod commands;
 mod every;
 mod feed;
@@ -16,6 +17,7 @@ use std::time::Duration;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::Instant;
 
+pub use alarms::{AlarmNews, FollowAlarms, FollowingAlarms};
 pub use commands::{Command, CommandNews, Commands, TakingCommands};
 pub use every::{Batch, Change, EveryNews, FollowEvery, FollowingEvery};
 pub use latest::{Follow, Following, News};

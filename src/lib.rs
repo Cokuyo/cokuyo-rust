@@ -30,12 +30,15 @@
 //!   file.
 //! - [`Client::events`] searches what happened: alarms, what the server and its
 //!   integrations did, and who changed what.
+//! - [`Client::follow_alarms`] gives the alarms that need attention, and
+//!   [`Client::acknowledge`] says that somebody takes care of them.
 //! - [`Client::api`] has the rest of the API: the tree, users, roles, service
 //!   accounts, integrations and settings.
 //!
 //! A program that reads a machine or a system by itself and gives its values to
 //! Cokuyo is a [`Driver`] instead, with the token of its External driver.
 
+mod alarms;
 pub mod api;
 mod auth;
 mod client;
@@ -66,6 +69,10 @@ mod wire {
     include!(concat!(env!("OUT_DIR"), "/cokuyo.v1.serde.rs"));
 }
 
+pub use alarms::{
+    Acknowledge, ActOnAlarms, Acted, ActiveAlarm, AlarmAcknowledgement, AlarmActivation,
+    AlarmOutOfService, AlarmShelving,
+};
 pub use auth::{Login, Session, SessionStore};
 pub use client::{Client, ClientBuilder, Read, Write};
 pub use driver::{Driver, Publish};
@@ -80,9 +87,10 @@ pub use history::{
     Moment, Past,
 };
 pub use live::{
-    Batch, Change, Command, CommandNews, Commands, Connection, EveryNews, Follow, FollowEvery,
-    FollowTree, Following, FollowingEvery, FollowingTree, News, TakingCommands, TreeNews,
+    AlarmNews, Batch, Change, Command, CommandNews, Commands, Connection, EveryNews, Follow,
+    FollowAlarms, FollowEvery, FollowTree, Following, FollowingAlarms, FollowingEvery,
+    FollowingTree, News, TakingCommands, TreeNews,
 };
 pub use tls::Fingerprint;
 pub use value::{Data, FolderRef, Quality, Reading, Stored, Value, VariableRef};
-pub use wire::{ErrorCode, Reason};
+pub use wire::{ErrorCode, Reason, SeenAlarm};

@@ -61,6 +61,7 @@ up to every 30 seconds.
 - **What is followed** goes on. Meanwhile each value is marked as not current.
   `follow` then gives what each variable has now, and `follow_every` gives the
   changes that were missed, in order and only once.
+- **The alarms** go on too, and only what is different after the cut is told.
 - **A write without an answer** is sent again for 10 seconds, or for as long as
   the program says, up to 10 minutes. The server knows it by its number, so it is
   never done twice. After that it is `Error::WriteUnknown`: it may be done or not.
@@ -124,6 +125,33 @@ the configuration and logins need the permission `Audit`.
 somewhere outside the server and give it to `since` the next time: then not even
 whoever can write on its disk can make up another trail.
 
+## The alarms
+
+```rust
+let mut alarms = plant.follow_alarms("/north").at_least(AlarmPriority::High).await?;
+loop {
+    let news = alarms.next().await?;
+    for alarm in &news.changed {
+        println!("{:?}: {}", alarm.priority, alarm.message);
+    }
+    println!("{} need attention", alarms.list().len());
+}
+```
+
+`next` gives the whole list the first time, and then what changes. `list` has all of
+them, the most urgent first. Those that are shelved or out of service come only with
+`with_hidden`.
+
+```rust
+plant.acknowledge([&alarm]).comment("On my way").await?;
+plant.shelve([alarm.id], Duration::from_secs(3600), "Cleaning the sensor").await?;
+```
+
+An acknowledgement is of what the person saw: if the alarm became active again after
+that, it is refused with `CONFLICT`. Each alarm has its own answer, and one that
+somebody else acknowledged before is not an error. `unshelve`, `take_out_of_service`
+and `put_back_in_service` do the rest.
+
 ## The rest of the API
 
 `Client::api` has the tree of variables, users, roles, service accounts,
@@ -142,6 +170,7 @@ They read the address, the token and the fingerprint of the key from
 cargo run --example watch -- /north/line1/temperature
 cargo run --example write -- /north/pump1/speed 1200
 cargo run --example count -- /north/line1/boxes
+cargo run --example alarms -- /north
 ```
 
 `driver` is a simulated oven, whose token is that of an External driver with

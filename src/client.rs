@@ -5,6 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use futures_util::future::BoxFuture;
 
+use crate::alarms::{Acknowledge, ActOnAlarms};
 use crate::api::{Api, GetCurrentAccountResponse};
 use crate::auth::{Auth, Login};
 use crate::driver::Driver;
@@ -12,14 +13,16 @@ use crate::error::{Error, ServerError};
 use crate::events::{EventJournal, Events, VerifyEvents};
 use crate::history::{History, Moment};
 use crate::live::{
-    Connection, Follow, FollowEvery, FollowTree, Live, Names, PATIENCE, another_answer, each,
+    Connection, Follow, FollowAlarms, FollowEvery, FollowTree, Live, Names, PATIENCE,
+    another_answer, each,
 };
 use crate::rest::{self, Http};
 use crate::tls::{Fingerprint, Tls, Trust};
 use crate::value::{Data, FolderRef, Reading, Stored, VariableRef, micros};
+use crate::wire::act_on_alarms_request::Action;
 use crate::wire::reply::Result as Answer;
 use crate::wire::request::Body;
-use crate::wire::{self, ClientKind};
+use crate::wire::{self, ClientKind, SeenAlarm};
 
 /// How long the server remembers a write, so that sending it again does nothing.
 const REMEMBERED: Duration = Duration::from_secs(10 * 60);
@@ -147,6 +150,94 @@ impl Client {
         folders: impl IntoIterator<Item = F>,
     ) -> FollowTree<'_> {
         FollowTree::new(self, folders.into_iter().map(Into::into).collect())
+    }
+
+    /// Follows the alarms of a folder and of everything in it that are not normal. The
+    /// root is `/`.
+    ///
+    /// ```no_run
+    /// # async fn example(plant: cokuyo::Client) -> Result<(), cokuyo::Error> {
+    /// let mut alarms = plant.follow_alarms("/north").await?;
+    /// loop {
+    ///     let news = alarms.next().await?;
+    ///     for alarm in news.changed.iter().filter(|alarm| alarm.is_unacknowledged()) {
+    ///         println!("{:?}: {}", alarm.priority, alarm.message);
+    ///     }
+    /// }
+    /// # }
+    /// ```
+    pub fn follow_alarms(&self, folder: impl Into<FolderRef>) -> FollowAlarms<'_> {
+        FollowAlarms::new(self, &folder.into())
+    }
+
+    /// Says that somebody has seen some alarms and takes care of them: at most 10,000
+    /// at once. It needs the permission `Acknowledge`.
+    ///
+    /// It is of the activation that they saw. If an alarm became active again after
+    /// that, it is refused with `CONFLICT`.
+    ///
+    /// ```no_run
+    /// # async fn example(plant: cokuyo::Client) -> Result<(), cokuyo::Error> {
+    /// let mut alarms = plant.follow_alarms("/north/oven").await?;
+    /// alarms.next().await?;
+    /// plant.acknowledge(alarms.list()).comment("On my way").await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn acknowledge<A: Into<SeenAlarm>>(
+        &self,
+        alarms: impl IntoIterator<Item = A>,
+    ) -> Acknowledge<'_> {
+        Acknowledge::new(self, alarms.into_iter().map(Into::into).collect())
+    }
+
+    /// Hides some alarms for a while, by id, and says why. They are still watched, but
+    /// notify nobody. It needs the permission `Shelve`.
+    pub fn shelve(
+        &self,
+        alarms: impl IntoIterator<Item = u64>,
+        lasts: Duration,
+        reason: impl Into<String>,
+    ) -> ActOnAlarms<'_> {
+        let alarms: Vec<_> = alarms.into_iter().collect();
+        let count = alarms.len();
+        let action = Action::Shelve(wire::ShelveAlarms {
+            alarms,
+            duration_ms: u64::try_from(lasts.as_millis()).unwrap_or(u64::MAX),
+            reason: reason.into(),
+        });
+        ActOnAlarms::with(self, count, action)
+    }
+
+    /// Shows some alarms that were shelved before their time. It needs the permission
+    /// `Shelve`.
+    pub fn unshelve(&self, alarms: impl IntoIterator<Item = u64>) -> ActOnAlarms<'_> {
+        ActOnAlarms::new(self, alarms.into_iter().collect(), |alarms| {
+            Action::Unshelve(wire::UnshelveAlarms { alarms })
+        })
+    }
+
+    /// Turns some alarms off until somebody puts them back in service, such as while a
+    /// machine is repaired. It needs the permission `EditAlarms`.
+    pub fn take_out_of_service(
+        &self,
+        alarms: impl IntoIterator<Item = u64>,
+        reason: impl Into<String>,
+    ) -> ActOnAlarms<'_> {
+        let alarms: Vec<_> = alarms.into_iter().collect();
+        let count = alarms.len();
+        let action = Action::TakeOutOfService(wire::TakeAlarmsOutOfService {
+            alarms,
+            reason: reason.into(),
+        });
+        ActOnAlarms::with(self, count, action)
+    }
+
+    /// Turns some alarms on again. It needs the permission `EditAlarms`.
+    pub fn put_back_in_service(&self, alarms: impl IntoIterator<Item = u64>) -> ActOnAlarms<'_> {
+        ActOnAlarms::new(self, alarms.into_iter().collect(), |alarms| {
+            Action::PutBackInService(wire::PutAlarmsBackInService { alarms })
+        })
     }
 
     /// Reads what some variables have now, once.

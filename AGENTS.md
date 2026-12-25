@@ -16,10 +16,11 @@ src/tls.rs           which servers are trusted
 src/rest.rs          the request channel
 src/api.rs           the generated calls of Client::api
 src/history.rs       the past values, and their download
+src/alarms.rs        the alarms that need attention, and what is done with them
 src/live/            the live channel
   manager.rs         one task that keeps the connection and connects again
   socket.rs          one connection, from Hello to Goodbye
-  latest.rs every.rs tree.rs commands.rs   what each kind of subscription does
+  latest.rs every.rs tree.rs alarms.rs commands.rs   what each kind of subscription does
                      with its news
   publisher.rs       what a driver publishes, by number
 src/tests/           tests against a simulated server that cuts the connection
