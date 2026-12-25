@@ -188,11 +188,12 @@ impl Socket {
             client: auth.kind().into(),
             client_version: env!("CARGO_PKG_VERSION").to_owned(),
             access_token: socket.token.secret().to_owned(),
+            gateway: None,
         }));
         let welcome = loop {
             match socket.next().await? {
                 Received::Welcome(welcome) => break welcome,
-                other => tracing::debug!(?other, "the server said something before Welcome"),
+                _ => tracing::debug!("the server said something before Welcome"),
             }
         };
         socket.last_publish = welcome.last_publish.unwrap_or_default();

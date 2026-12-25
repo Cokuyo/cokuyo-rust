@@ -58,6 +58,7 @@ mod tests;
 /// The messages of the protocol, as the `.proto` files define them.
 #[allow(
     clippy::all,
+    dead_code,
     missing_docs,
     unreachable_pub,
     reason = "it is generated, and only what `api` gives a name to is public"

@@ -200,7 +200,9 @@ impl Publisher {
                 integrations: vec![wire::IntegrationReadings {
                     integration: 0,
                     readings: item.readings.clone(),
+                    memory: None,
                 }],
+                lost: None,
             };
             match send(publish) {
                 Ok(()) => {
