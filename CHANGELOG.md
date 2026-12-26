@@ -5,6 +5,7 @@
 - What the `cokuyo` command needs to log in with a browser, where the person allows it. It is not
   for other programs, which have a token.
 - The errors have the reasons `CommandLoginEnded` and `WrongCommandCode`.
+- `update_provider` takes another `client_id`.
 
 ## 0.8.0
 
