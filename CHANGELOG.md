@@ -6,6 +6,8 @@
   for other programs, which have a token.
 - The errors have the reasons `CommandLoginEnded` and `WrongCommandCode`.
 - `update_provider` takes another `client_id`.
+- `Plugin`, in `list_plugins`, says how it works, in `guide`, and what its points can be, in
+  `slots`.
 
 ## 0.8.0
 
