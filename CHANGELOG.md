@@ -7,6 +7,9 @@
 - `browse` and `describe_variables` say what the account may do there, in `actions`.
 - `import_namespace` can only check a YAML, without changing anything, and says how much it
   creates.
+- The views that the operators see, in `Client::api`: `list_views`, also only those that use a
+  variable, `get_view`, `create_view`, `update_view` and `delete_view`, and the first one of
+  each role with `list_entry_views` and `update_entry_views`.
 - `Client::account` also gives the email, the roles and the preferences of a person, and
   `Client::change_preferences` changes their language and theme.
 - `ServerError` has the `reason` of the error and its `details`, for a program that explains
