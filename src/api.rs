@@ -55,6 +55,27 @@ impl<'a> Api<'a> {
         Ok(file)
     }
 
+    /// Everything that the tenant has in one file, encrypted with a password of 12
+    /// characters or more, without which nobody can open it. It leaves an entry in the
+    /// audit trail.
+    ///
+    /// The server makes it while it is read, and it is not whole until its end.
+    /// [`start_tenant_import`](Self::start_tenant_import) and the two calls after it put it
+    /// in the place of what a tenant has.
+    ///
+    /// # Errors
+    ///
+    /// Why the server refused it, or why it could not be asked.
+    pub async fn export_tenant(
+        self,
+        password: impl Into<String>,
+    ) -> Result<crate::HistoryFile, crate::Error> {
+        let password = password.into();
+        let request = wire::ExportTenantRequest { password };
+        let body = self.client.auth().download(&request).await?;
+        Ok(crate::HistoryFile::new(body))
+    }
+
     /// Asks for a list page by page. `request` is the request of any call that
     /// gives lists, such as [`ListUsersRequest`].
     pub fn pages<T: Paged>(self, request: T) -> Pages<'a, T> {

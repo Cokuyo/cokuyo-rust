@@ -20,6 +20,10 @@
 - The images and the symbols that a tenant gives to its views, in `Client::api`: `list_graphics`,
   `get_graphic`, `get_graphic_file`, `create_graphic`, `update_graphic` and `delete_graphic`.
   A view says which ones it has, in `graphic` of its elements and in `graphics`.
+- The copies of a whole tenant, in `Client::api`: `list_backups` and `create_backup`, for those
+  that the server keeps, `export_tenant`, for a file with everything, and
+  `start_tenant_import`, `add_tenant_import_part` and `finish_tenant_import`, which put such a
+  file in the place of what a tenant has.
 - `is_still` of a view, for one where nothing moves.
 - `Client::account` also gives the email, the roles and the preferences of a person, and
   `Client::change_preferences` changes their language and theme.
