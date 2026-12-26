@@ -24,6 +24,8 @@
   that the server keeps, `export_tenant`, for a file with everything, and
   `start_tenant_import`, `add_tenant_import_part` and `finish_tenant_import`, which put such a
   file in the place of what a tenant has.
+- `list_event_authors`, in `Client::api`: the accounts and the integrations whose events can be
+  looked for.
 - `is_still` of a view, for one where nothing moves.
 - `Client::account` also gives the email, the roles and the preferences of a person, and
   `Client::change_preferences` changes their language and theme.
