@@ -39,8 +39,8 @@ pub struct Client {
 /// How to connect, for what [`Client::connect`] does not ask.
 #[must_use = "it does nothing until `connect`"]
 pub struct ClientBuilder {
-    address: String,
-    trust: Trust,
+    pub(crate) address: String,
+    pub(crate) trust: Trust,
     kind: ClientKind,
 }
 
