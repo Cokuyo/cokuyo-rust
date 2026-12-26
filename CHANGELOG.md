@@ -4,6 +4,7 @@
 
 - Finding variables and putting them in order, in `Client::api`: `find_variables`.
 - `browse` can give only the folders, and says how much each one has inside.
+- `browse` and `describe_variables` say what the account may do there, in `actions`.
 - `import_namespace` can only check a YAML, without changing anything, and says how much it
   creates.
 - `Client::account` also gives the email, the roles and the preferences of a person, and
