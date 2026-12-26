@@ -4,11 +4,12 @@ use std::any::Any;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use axum::http::StatusCode;
 
 use super::plant::{Plant, error, protobuf, soon};
+use crate::value::micros;
 use crate::wire::{self, ErrorCode};
 use crate::{Client, Error, Login, Session, SessionStore};
 
@@ -232,7 +233,7 @@ async fn the_command_logs_in_with_the_code_of_the_page() {
                 session: Some(wire::Session {
                     access_token: "access-9".to_owned(),
                     refresh_token: "refresh-9".to_owned(),
-                    expires_us: i64::MAX,
+                    expires_us: micros(SystemTime::now() + Duration::from_secs(600)),
                     must_change_password: false,
                 }),
                 email: "ana@example.com".to_owned(),
