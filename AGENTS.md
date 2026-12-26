@@ -12,6 +12,7 @@ build/               writes the messages and the REST calls from them, at each b
 src/client.rs        Client, and reading and writing
 src/driver.rs        Driver, the program of an External driver
 src/auth.rs          logging in, sessions and the store that several programs share
+src/command_login.rs  logging in the `cokuyo` command from a browser
 src/tls.rs           which servers are trusted
 src/rest.rs          the request channel
 src/api.rs           the generated calls of Client::api

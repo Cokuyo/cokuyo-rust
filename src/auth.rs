@@ -30,11 +30,24 @@ enum How {
     Service(SecretString),
     Driver(SecretString),
     Person {
-        password: Option<(String, SecretString)>,
-        /// Of their second factor.
-        code: String,
+        proof: Proof,
         store: Option<Arc<dyn SessionStore>>,
     },
+}
+
+/// What a person logs in with.
+#[derive(Clone)]
+enum Proof {
+    Password {
+        email: String,
+        password: SecretString,
+        /// Of their second factor.
+        code: String,
+    },
+    /// A session that the server has just given, and the clock that it had then.
+    Given(Session, Option<SystemTime>),
+    /// The session in the store.
+    Kept,
 }
 
 impl Login {
@@ -51,8 +64,11 @@ impl Login {
     /// With the email and the password of a person.
     pub fn password(email: impl Into<String>, password: impl Into<String>) -> Self {
         Self(How::Person {
-            password: Some((email.into(), password.into().into())),
-            code: String::new(),
+            proof: Proof::Password {
+                email: email.into(),
+                password: password.into().into(),
+                code: String::new(),
+            },
             store: None,
         })
     }
@@ -62,17 +78,31 @@ impl Login {
     /// the reason [`SecondFactorNeeded`](crate::ErrorReason::SecondFactorNeeded).
     #[must_use]
     pub fn code(mut self, given: impl Into<String>) -> Self {
-        if let How::Person { code, .. } = &mut self.0 {
+        if let How::Person {
+            proof: Proof::Password { code, .. },
+            ..
+        } = &mut self.0
+        {
             *code = given.into();
         }
         self
     }
 
+    /// With the session that the server has just given in another way.
+    pub(crate) fn given(
+        session: Option<wire::Session>,
+        server_time: Option<SystemTime>,
+    ) -> Result<Self, Error> {
+        Ok(Self(How::Person {
+            proof: Proof::Given(Session(given(session)?), server_time),
+            store: None,
+        }))
+    }
+
     /// With the session of a person that an earlier login left in a store.
     pub fn kept_in(store: impl SessionStore) -> Self {
         Self(How::Person {
-            password: None,
-            code: String::new(),
+            proof: Proof::Kept,
             store: Some(Arc::new(store)),
         })
     }
@@ -217,26 +247,38 @@ impl Auth {
             login: login.0,
             current: Mutex::default(),
         });
-        if let How::Person {
-            password: Some((email, password)),
-            code,
-            ..
-        } = &auth.login
+        let How::Person { proof, .. } = &auth.login else {
+            auth.token(None).await?;
+            return Ok(auth);
+        };
+        let (session, server_time) = match proof {
+            Proof::Kept => {
+                auth.token(None).await?;
+                return Ok(auth);
+            }
+            Proof::Given(session, server_time) => (session.clone(), *server_time),
+            Proof::Password {
+                email,
+                password,
+                code,
+            } => {
+                let request = wire::LoginRequest {
+                    email: email.clone(),
+                    password: password.expose_secret().to_owned(),
+                    code: code.clone(),
+                    client: kind.into(),
+                };
+                let answered = auth.http.send(&request, None).await?;
+                (
+                    Session(given(answered.answer.session)?),
+                    answered.server_time,
+                )
+            }
+        };
         {
-            let request = wire::LoginRequest {
-                email: email.clone(),
-                password: password.expose_secret().to_owned(),
-                code: code.clone(),
-                client: kind.into(),
-            };
-            let answered = auth.http.send(&request, None).await?;
-            let session = Session(given(answered.answer.session)?);
             let mut current = auth.current.lock().await;
             let _lock = auth.lock_store().await?;
-            auth.keep(&mut current, session, answered.server_time)
-                .await?;
-        } else {
-            auth.token(None).await?;
+            auth.keep(&mut current, session, server_time).await?;
         }
         Ok(auth)
     }

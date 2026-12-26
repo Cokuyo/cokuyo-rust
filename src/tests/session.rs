@@ -4,11 +4,12 @@ use std::any::Any;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use axum::http::StatusCode;
 
 use super::plant::{Plant, error, protobuf, soon};
+use crate::value::micros;
 use crate::wire::{self, ErrorCode};
 use crate::{Client, Error, Login, Session, SessionStore};
 
@@ -209,4 +210,52 @@ async fn a_new_password_gives_a_new_session() {
 fn what_was_kept_must_be_a_session() {
     assert!(Session::from_bytes(b"").is_err());
     assert!(Session::from_bytes(b"something else").is_err());
+}
+
+#[tokio::test]
+async fn the_command_logs_in_with_the_code_of_the_page() {
+    let plant = Plant::new().await;
+    let started = wire::StartCommandLoginResponse {
+        request: "7QK2-M4XD".to_owned(),
+        secret: "cky_secret".to_owned(),
+        ..Default::default()
+    };
+    plant.answer(move |asked| match asked.uri.path() {
+        "/api/v1/auth/command" => {
+            let asked: wire::StartCommandLoginRequest = asked.read();
+            assert_eq!(asked.port, Some(53_682));
+            Some(protobuf(StatusCode::OK, &started))
+        }
+        "/api/v1/auth/command/7QK2-M4XD/finish" => {
+            let asked: wire::FinishCommandLoginRequest = asked.read();
+            assert_eq!((&*asked.secret, &*asked.code), ("cky_secret", "K4T7-9QXM"));
+            let finished = wire::FinishCommandLoginResponse {
+                session: Some(wire::Session {
+                    access_token: "access-9".to_owned(),
+                    refresh_token: "refresh-9".to_owned(),
+                    expires_us: micros(SystemTime::now() + Duration::from_secs(600)),
+                    must_change_password: false,
+                }),
+                email: "ana@example.com".to_owned(),
+            };
+            Some(protobuf(StatusCode::OK, &finished))
+        }
+        _ => None,
+    });
+    let builder = Client::builder(&plant.address).is_cli();
+    let login = soon(builder.start_command_login(Some(53_682)))
+        .await
+        .unwrap();
+    assert_eq!(login.request(), "7QK2-M4XD");
+    assert_eq!(login.page(), format!("{}/command/7QK2-M4XD", plant.address));
+    assert!(!format!("{login:?}").contains("cky_secret"));
+    let (email, login) = soon(login.finish(" K4T7-9QXM\n")).await.unwrap();
+    assert_eq!(email, "ana@example.com");
+
+    let drawer = Drawer::default();
+    let client = connect(&plant, login.keep_in(drawer.clone())).await;
+    soon(client.account()).await.unwrap();
+    assert_eq!(plant.asked(ME)[0].token(), "access-9");
+    let kept = drawer.load().unwrap().unwrap().to_bytes();
+    assert!(kept.windows(9).any(|part| part == b"refresh-9"));
 }

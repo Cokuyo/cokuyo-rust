@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0
+
+- What the `cokuyo` command needs to log in with a browser, where the person allows it. It is not
+  for other programs, which have a token.
+- The errors have the reasons `CommandLoginEnded` and `WrongCommandCode`.
+- `update_provider` takes another `client_id`.
+- `Plugin`, in `list_plugins`, says how it works, in `guide`, and what its points can be, in
+  `slots`.
+
 ## 0.8.0
 
 - `Login::code`: the code of the second factor of a person, when the server asks for one.

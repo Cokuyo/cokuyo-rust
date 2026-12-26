@@ -42,6 +42,7 @@ mod alarms;
 pub mod api;
 mod auth;
 mod client;
+mod command_login;
 mod driver;
 mod error;
 mod events;
@@ -76,6 +77,8 @@ pub use alarms::{
 };
 pub use auth::{Login, Session, SessionStore};
 pub use client::{Client, ClientBuilder, Read, Write};
+#[doc(hidden)]
+pub use command_login::CommandLogin;
 pub use driver::{Driver, Publish};
 pub use error::{Error, ServerError, Target};
 pub use events::{
