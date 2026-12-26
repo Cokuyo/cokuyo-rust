@@ -2,6 +2,11 @@
 
 ## 0.8.0
 
+- `Login::code`: the code of the second factor of a person, when the server asks for one.
+- `invite_user` and `delete_user_second_factor`, in `Client::api`. A user that is created without
+  a password gets an invitation, by email or as a link to give them.
+- The providers of single sign-on of a tenant, in `Client::api`: `list_providers`,
+  `create_provider`, `update_provider` and `delete_provider`.
 - Finding variables and putting them in order, in `Client::api`: `find_variables`.
 - `browse` can give only the folders, and says how much each one has inside.
 - `browse` and `describe_variables` say what the account may do there, in `actions`.
