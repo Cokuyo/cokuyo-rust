@@ -40,6 +40,21 @@ impl<'a> Api<'a> {
         self.client.auth().call(request).await
     }
 
+    /// The file of the image or the symbol of the tenant with this id, as the server keeps it.
+    ///
+    /// # Errors
+    ///
+    /// Why the server refused it, or why it could not be asked.
+    pub async fn get_graphic_file(self, id: u64) -> Result<Vec<u8>, crate::Error> {
+        let request = wire::GetGraphicFileRequest { id };
+        let mut body = self.client.auth().download(&request).await?;
+        let mut file = Vec::new();
+        while let Some(part) = body.next().await? {
+            file.extend(part);
+        }
+        Ok(file)
+    }
+
     /// Asks for a list page by page. `request` is the request of any call that
     /// gives lists, such as [`ListUsersRequest`].
     pub fn pages<T: Paged>(self, request: T) -> Pages<'a, T> {

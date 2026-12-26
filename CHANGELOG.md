@@ -10,6 +10,10 @@
 - The views that the operators see, in `Client::api`: `list_views`, also only those that use a
   variable, `get_view`, `create_view`, `update_view` and `delete_view`, and the first one of
   each role with `list_entry_views` and `update_entry_views`.
+- The images and the symbols that a tenant gives to its views, in `Client::api`: `list_graphics`,
+  `get_graphic`, `get_graphic_file`, `create_graphic`, `update_graphic` and `delete_graphic`.
+  A view says which ones it has, in `graphic` of its elements and in `graphics`.
+- `is_still` of a view, for one where nothing moves.
 - `Client::account` also gives the email, the roles and the preferences of a person, and
   `Client::change_preferences` changes their language and theme.
 - `ServerError` has the `reason` of the error and its `details`, for a program that explains
