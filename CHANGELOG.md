@@ -7,6 +7,8 @@
   a password gets an invitation, by email or as a link to give them.
 - The providers of single sign-on of a tenant, in `Client::api`: `list_providers`,
   `create_provider`, `update_provider` and `delete_provider`.
+- The control room screens, in `Client::api`: `list_screens`, `register_screen`, `update_screen`
+  and `revoke_screen`.
 - Finding variables and putting them in order, in `Client::api`: `find_variables`.
 - `browse` can give only the folders, and says how much each one has inside.
 - `browse` and `describe_variables` say what the account may do there, in `actions`.

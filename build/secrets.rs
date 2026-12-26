@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use protox::prost_reflect::{DescriptorPool, Kind};
 
 /// The fields that are secrets, when they are texts.
-const SECRETS: [&str; 11] = [
+const SECRETS: [&str; 12] = [
     "access_token",
     "client_secret",
     // That of a second factor, and the one with which a plant gateway joins.
@@ -15,6 +15,7 @@ const SECRETS: [&str; 11] = [
     "link",
     "old_password",
     "password",
+    "pin",
     "recovery_codes",
     "refresh_token",
     "secret",
