@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.8.0
+
+- `Login::code`: the code of the second factor of a person, when the server asks for one.
+- `invite_user` and `delete_user_second_factor`, in `Client::api`. A user that is created without
+  a password gets an invitation, by email or as a link to give them.
+- The providers of single sign-on of a tenant, in `Client::api`: `list_providers`,
+  `create_provider`, `update_provider` and `delete_provider`.
+- The control room screens, in `Client::api`: `list_screens`, `register_screen`, `update_screen`
+  and `revoke_screen`.
+- Finding variables and putting them in order, in `Client::api`: `find_variables`.
+- `browse` can give only the folders, and says how much each one has inside.
+- `browse` and `describe_variables` say what the account may do there, in `actions`.
+- `import_namespace` can only check a YAML, without changing anything, and says how much it
+  creates.
+- The views that the operators see, in `Client::api`: `list_views`, also only those that use a
+  variable, `get_view`, `create_view`, `update_view` and `delete_view`, and the first one of
+  each role with `list_entry_views` and `update_entry_views`.
+- The images and the symbols that a tenant gives to its views, in `Client::api`: `list_graphics`,
+  `get_graphic`, `get_graphic_file`, `create_graphic`, `update_graphic` and `delete_graphic`.
+  A view says which ones it has, in `graphic` of its elements and in `graphics`.
+- The copies of a whole tenant, in `Client::api`: `list_backups` and `create_backup`, for those
+  that the server keeps, `export_tenant`, for a file with everything, and
+  `start_tenant_import`, `add_tenant_import_part` and `finish_tenant_import`, which put such a
+  file in the place of what a tenant has.
+- `list_event_authors`, in `Client::api`: the accounts and the integrations whose events can be
+  looked for.
+- `is_still` of a view, for one where nothing moves.
+- `Client::account` also gives the email, the roles and the preferences of a person, and
+  `Client::change_preferences` changes their language and theme.
+- `ServerError` has the `reason` of the error and its `details`, for a program that explains
+  it in another language.
+
 ## 0.7.0
 
 - The plant gateways, in `Client::api`: they are added, shown and removed, and a new code

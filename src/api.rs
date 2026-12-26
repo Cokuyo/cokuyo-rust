@@ -40,6 +40,42 @@ impl<'a> Api<'a> {
         self.client.auth().call(request).await
     }
 
+    /// The file of the image or the symbol of the tenant with this id, as the server keeps it.
+    ///
+    /// # Errors
+    ///
+    /// Why the server refused it, or why it could not be asked.
+    pub async fn get_graphic_file(self, id: u64) -> Result<Vec<u8>, crate::Error> {
+        let request = wire::GetGraphicFileRequest { id };
+        let mut body = self.client.auth().download(&request).await?;
+        let mut file = Vec::new();
+        while let Some(part) = body.next().await? {
+            file.extend(part);
+        }
+        Ok(file)
+    }
+
+    /// Everything that the tenant has in one file, encrypted with a password of 12
+    /// characters or more, without which nobody can open it. It leaves an entry in the
+    /// audit trail.
+    ///
+    /// The server makes it while it is read, and it is not whole until its end.
+    /// [`start_tenant_import`](Self::start_tenant_import) and the two calls after it put it
+    /// in the place of what a tenant has.
+    ///
+    /// # Errors
+    ///
+    /// Why the server refused it, or why it could not be asked.
+    pub async fn export_tenant(
+        self,
+        password: impl Into<String>,
+    ) -> Result<crate::HistoryFile, crate::Error> {
+        let password = password.into();
+        let request = wire::ExportTenantRequest { password };
+        let body = self.client.auth().download(&request).await?;
+        Ok(crate::HistoryFile::new(body))
+    }
+
     /// Asks for a list page by page. `request` is the request of any call that
     /// gives lists, such as [`ListUsersRequest`].
     pub fn pages<T: Paged>(self, request: T) -> Pages<'a, T> {

@@ -31,6 +31,8 @@ enum How {
     Driver(SecretString),
     Person {
         password: Option<(String, SecretString)>,
+        /// Of their second factor.
+        code: String,
         store: Option<Arc<dyn SessionStore>>,
     },
 }
@@ -50,14 +52,27 @@ impl Login {
     pub fn password(email: impl Into<String>, password: impl Into<String>) -> Self {
         Self(How::Person {
             password: Some((email.into(), password.into().into())),
+            code: String::new(),
             store: None,
         })
+    }
+
+    /// The code that the authenticator app of the person shows now, or one of their
+    /// recovery codes. It goes with [`Login::password`] when the server refuses it with
+    /// the reason [`SecondFactorNeeded`](crate::ErrorReason::SecondFactorNeeded).
+    #[must_use]
+    pub fn code(mut self, given: impl Into<String>) -> Self {
+        if let How::Person { code, .. } = &mut self.0 {
+            *code = given.into();
+        }
+        self
     }
 
     /// With the session of a person that an earlier login left in a store.
     pub fn kept_in(store: impl SessionStore) -> Self {
         Self(How::Person {
             password: None,
+            code: String::new(),
             store: Some(Arc::new(store)),
         })
     }
@@ -204,12 +219,14 @@ impl Auth {
         });
         if let How::Person {
             password: Some((email, password)),
+            code,
             ..
         } = &auth.login
         {
             let request = wire::LoginRequest {
                 email: email.clone(),
                 password: password.expose_secret().to_owned(),
+                code: code.clone(),
                 client: kind.into(),
             };
             let answered = auth.http.send(&request, None).await?;

@@ -212,3 +212,22 @@ async fn the_administration_sees_how_the_history_is() {
     let status = soon(client.api().get_history_status(request)).await;
     assert_eq!(status.unwrap().bytes, 5);
 }
+
+#[tokio::test]
+async fn the_file_of_an_image_comes_whole() {
+    let plant = Plant::new().await;
+    let client = plant.client().await;
+    plant.answer(|asked| {
+        let is_it = asked.uri.path() == "/api/v1/graphics/7/file";
+        is_it.then(|| file(vec![Ok("<svg"), Ok("/>")]))
+    });
+    let image = soon(client.api().get_graphic_file(7)).await.unwrap();
+    assert_eq!(image, b"<svg/>");
+    plant.answer(|_| {
+        let error = error(ErrorCode::NotFound, "no");
+        Some(protobuf(axum::http::StatusCode::NOT_FOUND, &error))
+    });
+    let refused = soon(client.api().get_graphic_file(7)).await;
+    let refused = refused.expect_err("refused");
+    assert_eq!(refused.code(), Some(ErrorCode::NotFound));
+}

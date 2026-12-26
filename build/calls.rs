@@ -47,7 +47,7 @@ pub(crate) fn read(pool: &DescriptorPool) -> Result<Vec<Call>> {
     for service in pool.services() {
         for rpc in service.methods() {
             let name = rpc.full_name().to_owned();
-            let is_offered = !BY_HAND.contains(&service.name()) && !gives_a_file(&rpc);
+            let is_offered = !BY_HAND.contains(&service.name());
             let call = call(pool, rpc, is_offered).map_err(|error| format!("{name}: {error}"))?;
             calls.push(call);
         }
@@ -56,10 +56,10 @@ pub(crate) fn read(pool: &DescriptorPool) -> Result<Vec<Call>> {
 }
 
 /// Whether the answer is a file, which comes part by part and not as a message.
-fn gives_a_file(rpc: &MethodDescriptor) -> bool {
+fn gives_a_file(rpc: &MethodDescriptor, response_body: Option<&str>) -> bool {
     let answer = rpc.output();
-    let mut fields = answer.fields();
-    fields.any(|field| field.kind() == Kind::Bytes)
+    let field = response_body.and_then(|field| answer.get_field_by_name(field));
+    field.is_some_and(|field| field.kind() == Kind::Bytes)
 }
 
 fn call(pool: &DescriptorPool, rpc: MethodDescriptor, is_offered: bool) -> Result<Call> {
@@ -95,6 +95,7 @@ fn call(pool: &DescriptorPool, rpc: MethodDescriptor, is_offered: bool) -> Resul
         Some(field) => parameter.name != field,
         None => true,
     });
+    let is_offered = is_offered && !gives_a_file(&rpc, response_body.as_deref());
     Ok(Call {
         rpc,
         is_offered,
@@ -174,7 +175,7 @@ impl Call {
             )?;
         }
         let yaml = self.response_body.as_ref();
-        if let Some(field) = yaml.filter(|_| !gives_a_file(&self.rpc)) {
+        if let Some(field) = yaml.filter(|field| !gives_a_file(&self.rpc, Some(field))) {
             writeln!(
                 code,
                 "    fn of_yaml({field}: String) -> Option<Self::Answer> \
@@ -235,6 +236,7 @@ fn kind(parameter: &Parameter) -> Result<String> {
     let field = parameter.fields.last().ok_or("a parameter has no field")?;
     match field.kind() {
         Kind::Uint32 | Kind::Uint64 => Ok("Kind::Number".to_owned()),
+        Kind::Bool => Ok("Kind::Boolean".to_owned()),
         Kind::String => Ok("Kind::Text".to_owned()),
         Kind::Enum(names) => {
             let values = names.values();
@@ -288,7 +290,8 @@ pub(crate) fn messages(pool: &DescriptorPool, calls: &[Call]) -> Result<String> 
 }
 
 fn reach(message: &MessageDescriptor, names: &mut BTreeSet<String>) {
-    if !names.insert(message.name().to_owned()) {
+    // A map is of the standard library.
+    if message.is_map_entry() || !names.insert(message.name().to_owned()) {
         return;
     }
     if message.oneofs().any(|oneof| !oneof.is_synthetic()) {

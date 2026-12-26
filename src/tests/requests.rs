@@ -24,6 +24,7 @@ async fn a_request_goes_in_the_path_in_the_query_and_in_the_body() {
             folder: Some(api::folder_ref::Folder::Path("/north & south/é".to_owned())),
         }),
         page_size: 20,
+        only_folders: true,
         ..Default::default()
     };
     soon(client.api().browse(request)).await.unwrap();
@@ -45,9 +46,10 @@ async fn a_request_goes_in_the_path_in_the_query_and_in_the_body() {
         .into_owned()
         .collect();
     let pair = |name: &str, value: &str| (name.to_owned(), value.to_owned());
-    assert_eq!(query.len(), 2);
+    assert_eq!(query.len(), 3);
     assert!(query.contains(&pair("folder.path", "/north & south/é")));
     assert!(query.contains(&pair("page_size", "20")));
+    assert!(query.contains(&pair("only_folders", "true")));
     let update = &plant.asked("/api/v1/tenant/settings/pass%2Fw%20rd")[0];
     assert_eq!(update.method, Method::PATCH);
     assert_eq!(update.read::<api::UpdateTenantSettingsRequest>(), sent);
@@ -107,13 +109,14 @@ async fn a_yaml_goes_and_comes_as_it_is() {
     assert_eq!(soon(exported).await.unwrap().yaml, "folders: {}\n");
     let request = api::ImportNamespaceRequest {
         yaml: "folders: {north: {}}\n".to_owned(),
+        only_check: true,
         ..Default::default()
     };
     soon(client.api().import_namespace(request)).await.unwrap();
     let asked = &plant.asked("/api/v1/namespace/import")[0];
     assert_eq!(asked.body, "folders: {north: {}}\n");
     assert_eq!(asked.headers["content-type"], "application/yaml");
-    assert_eq!(asked.uri.query(), None);
+    assert_eq!(asked.uri.query(), Some("only_check=true"));
 }
 
 #[tokio::test]
@@ -129,6 +132,8 @@ async fn what_the_server_refuses_is_told_whole() {
                 position: 3,
                 error: Some(error(ErrorCode::NotFound, "there is no such folder")),
             }],
+            reason: wire::ErrorReason::TextTooLong.into(),
+            details: [("most".to_owned(), "128".to_owned())].into(),
             ..error(ErrorCode::AlreadyExists, "there is one already")
         };
         Some(protobuf(StatusCode::CONFLICT, &error))
@@ -139,6 +144,9 @@ async fn what_the_server_refuses_is_told_whole() {
     assert_eq!(refused.code, ErrorCode::AlreadyExists);
     assert_eq!(refused.target, Some(Target::Field("name".to_owned())));
     assert_eq!(refused.retry_after.unwrap().as_millis(), 1500);
+    assert_eq!(refused.reason, Some(wire::ErrorReason::TextTooLong));
+    assert_eq!(refused.details["most"], "128");
+    assert_eq!(refused.items[0].1.reason, None);
     assert_eq!(
         refused.to_string(),
         "name: there is one already (ALREADY_EXISTS); item 3: there is no such folder (NOT_FOUND)"
@@ -221,4 +229,22 @@ fn a_secret_is_not_shown() {
         ..Default::default()
     };
     assert_eq!(format!("{request:?}"), "CreateUserRequest { .. }");
+}
+
+#[tokio::test]
+async fn a_person_chooses_how_to_see_it() {
+    let plant = Plant::new().await;
+    let client = plant.client().await;
+    plant.answer(|_| ok(&wire::ChangePreferencesResponse::default()));
+    let chosen = api::Preferences {
+        language: Some("es".to_owned()),
+        theme: api::Theme::Dark.into(),
+    };
+    soon(client.change_preferences(chosen.clone()))
+        .await
+        .unwrap();
+    let asked = &plant.asked("/api/v1/auth/preferences")[0];
+    assert_eq!(asked.method, Method::PATCH);
+    let request = asked.read::<wire::ChangePreferencesRequest>();
+    assert_eq!(request.preferences, Some(chosen));
 }

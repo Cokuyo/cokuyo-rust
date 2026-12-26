@@ -58,7 +58,7 @@ async fn open(plant: &mut Plant) -> (Line, wire::SubscribeAlarmsRequest) {
     let Body::SubscribeAlarms(request) = body else {
         panic!("it does not follow the alarms");
     };
-    let answer = Answer::SubscribeAlarms(wire::SubscribeAlarmsResponse {});
+    let answer = Answer::SubscribeAlarms(wire::SubscribeAlarmsResponse::default());
     line.reply(id, answer).await;
     (line, request)
 }

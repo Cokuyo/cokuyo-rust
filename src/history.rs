@@ -343,8 +343,9 @@ impl HistoryValues {
     }
 }
 
-/// A file that is being downloaded. It comes from [`History::download`] and
-/// [`Events::download`](crate::Events::download).
+/// A file that is being downloaded. It comes from [`History::download`],
+/// [`Events::download`](crate::Events::download) and
+/// [`Api::export_tenant`](crate::api::Api::export_tenant).
 pub struct HistoryFile {
     body: Body,
 }

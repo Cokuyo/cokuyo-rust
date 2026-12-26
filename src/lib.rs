@@ -94,4 +94,4 @@ pub use live::{
 };
 pub use tls::Fingerprint;
 pub use value::{Data, FolderRef, Quality, Reading, Stored, Value, VariableRef};
-pub use wire::{ErrorCode, Reason, SeenAlarm};
+pub use wire::{ErrorCode, ErrorReason, Reason, SeenAlarm};
