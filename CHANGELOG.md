@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0
+
+- `get_updates`, `check_updates`, `install_update` and `update_gateways`, in `Client::api`: the
+  newer versions of a server, asking for one, and updating its plant gateways one after another.
+
 ## 0.10.0
 
 - It speaks the protocol `lirays.v1`, of LiRAYS Scada 0.9.
