@@ -36,7 +36,7 @@ pub enum Error {
     #[error("the server did not answer in time")]
     Timeout,
     /// The certificate of the server is not trusted. Whoever knows the server can
-    /// compare the fingerprint of its key with the one that `cokuyo-server init`
+    /// compare the fingerprint of its key with the one that `lirays-server init`
     /// showed, and trust it with
     /// [`ClientBuilder::trust_key`](crate::ClientBuilder::trust_key).
     #[error("the certificate of the server is not trusted; the fingerprint of its key is {0}")]
@@ -49,7 +49,7 @@ pub enum Error {
     /// not one.
     #[error("{0}")]
     Invalid(Arc<str>),
-    /// What answers is not a Cokuyo server, or is one that this version does not
+    /// What answers is not a LiRAYS server, or is one that this version does not
     /// understand.
     #[error("the answer of the server cannot be understood: {0}")]
     NotUnderstood(Arc<str>),

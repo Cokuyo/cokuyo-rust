@@ -1,12 +1,12 @@
-//! Client of the Cokuyo SCADA platform.
+//! Client of the LiRAYS Scada platform.
 //!
 //! A program connects once, and the SDK takes care of the cuts of the network:
 //! it connects again, follows the same variables and catches up.
 //!
 //! ```no_run
-//! use cokuyo::{Client, Login, News};
+//! use lirays::{Client, Login, News};
 //!
-//! # async fn example(token: &str) -> Result<(), cokuyo::Error> {
+//! # async fn example(token: &str) -> Result<(), lirays::Error> {
 //! let plant = Client::connect("https://planta-norte", Login::service_token(token)).await?;
 //! plant.write("/north/pump1/start", true).await?;
 //!
@@ -36,7 +36,7 @@
 //!   accounts, integrations and settings.
 //!
 //! A program that reads a machine or a system by itself and gives its values to
-//! Cokuyo is a [`Driver`] instead, with the token of its External driver.
+//! LiRAYS is a [`Driver`] instead, with the token of its External driver.
 
 mod alarms;
 pub mod api;
@@ -65,10 +65,10 @@ mod tests;
     reason = "it is generated, and only what `api` gives a name to is public"
 )]
 mod wire {
-    include!(concat!(env!("OUT_DIR"), "/cokuyo.v1.rs"));
+    include!(concat!(env!("OUT_DIR"), "/lirays.v1.rs"));
     include!(concat!(env!("OUT_DIR"), "/secrets.rs"));
     #[cfg(feature = "json")]
-    include!(concat!(env!("OUT_DIR"), "/cokuyo.v1.serde.rs"));
+    include!(concat!(env!("OUT_DIR"), "/lirays.v1.serde.rs"));
 }
 
 pub use alarms::{

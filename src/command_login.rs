@@ -1,4 +1,4 @@
-//! Logging in the `cokuyo` command from a browser, where the person allows it.
+//! Logging in the `lirays` command from a browser, where the person allows it.
 
 use std::fmt;
 use std::sync::Arc;

@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use prost::Message;
 use protox::Compiler;
 
-const PACKAGE: &str = "cokuyo/v1";
+const PACKAGE: &str = "lirays/v1";
 
 fn main() -> Result<(), Box<dyn Error>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("proto");
@@ -28,7 +28,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let secrets = secrets::messages(&pool);
     let mut config = prost_build::Config::new();
     config
-        .enum_attribute(".cokuyo.v1", "#[non_exhaustive]")
+        .enum_attribute(".lirays.v1", "#[non_exhaustive]")
         // Printing one by mistake would leave a password or a token in a log.
         .skip_debug(&secrets)
         // Smaller than the other kind of map, and always in the same order.
@@ -49,7 +49,7 @@ fn write_json(descriptors: &[u8]) -> Result<(), Box<dyn Error>> {
     pbjson_build::Builder::new()
         .register_descriptors(descriptors)?
         .btree_map(["."])
-        .build(&[".cokuyo.v1"])?;
+        .build(&[".lirays.v1"])?;
     Ok(())
 }
 

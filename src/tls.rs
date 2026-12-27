@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 use crate::error::Error;
 
 /// The fingerprint of the public key of a server: its SHA-256, which stays the
-/// same when its certificate is renewed. `cokuyo-server init` shows it.
+/// same when its certificate is renewed. `lirays-server init` shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Fingerprint([u8; 32]);
 

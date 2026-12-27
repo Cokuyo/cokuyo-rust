@@ -53,14 +53,14 @@ impl ClientBuilder {
     }
 
     /// Trusts only the server that has this key, whatever its certificate says.
-    /// `cokuyo-server init` shows its fingerprint, and so does
+    /// `lirays-server init` shows its fingerprint, and so does
     /// [`Error::Untrusted`].
     pub fn trust_key(mut self, fingerprint: Fingerprint) -> Self {
         self.trust = Trust::Key(fingerprint);
         self
     }
 
-    /// The `cokuyo` command, for the audit trail.
+    /// The `lirays` command, for the audit trail.
     #[doc(hidden)]
     pub fn is_cli(mut self) -> Self {
         self.kind = ClientKind::Cli;
@@ -156,7 +156,7 @@ impl Client {
     /// root is `/`.
     ///
     /// ```no_run
-    /// # async fn example(plant: cokuyo::Client) -> Result<(), cokuyo::Error> {
+    /// # async fn example(plant: lirays::Client) -> Result<(), lirays::Error> {
     /// let mut alarms = plant.follow_alarms("/north").await?;
     /// loop {
     ///     let news = alarms.next().await?;
@@ -177,7 +177,7 @@ impl Client {
     /// that, it is refused with `CONFLICT`.
     ///
     /// ```no_run
-    /// # async fn example(plant: cokuyo::Client) -> Result<(), cokuyo::Error> {
+    /// # async fn example(plant: lirays::Client) -> Result<(), lirays::Error> {
     /// let mut alarms = plant.follow_alarms("/north/oven").await?;
     /// alarms.next().await?;
     /// plant.acknowledge(alarms.list()).comment("On my way").await?;
@@ -254,7 +254,7 @@ impl Client {
     /// can be 100 variables at once.
     ///
     /// ```no_run
-    /// # async fn example(plant: cokuyo::Client) -> Result<(), cokuyo::Error> {
+    /// # async fn example(plant: lirays::Client) -> Result<(), lirays::Error> {
     /// let speed = plant.history(["/north/pump1/speed"], "2026-12-01").every("1d").await?;
     /// for day in &speed.series[0].intervals {
     ///     println!("{:?}: up to {:?}", day.start, day.max);
@@ -275,7 +275,7 @@ impl Client {
     /// integrations, and the audit trail, which says who did what.
     ///
     /// ```no_run
-    /// # async fn example(plant: cokuyo::Client) -> Result<(), cokuyo::Error> {
+    /// # async fn example(plant: lirays::Client) -> Result<(), lirays::Error> {
     /// let writes = plant.events().kinds(["write"]).about("/north").since("2026-12-01");
     /// for event in writes.await? {
     ///     println!("{:?}: {:?} wrote {:?}", event.time, event.author.name, event.after);
@@ -296,8 +296,8 @@ impl Client {
     /// somewhere else, given to [`since`](VerifyEvents::since).
     ///
     /// ```no_run
-    /// # async fn example(plant: cokuyo::Client) -> Result<(), cokuyo::Error> {
-    /// let trail = plant.verify_events(cokuyo::EventJournal::Audit).await?;
+    /// # async fn example(plant: lirays::Client) -> Result<(), lirays::Error> {
+    /// let trail = plant.verify_events(lirays::EventJournal::Audit).await?;
     /// match trail.problem {
     ///     None => println!("{} entries are good, up to {}", trail.entries, trail.last),
     ///     Some(problem) => println!("entry {}: {}", problem.first, problem.message),
@@ -360,7 +360,7 @@ impl Client {
         self.auth.change_password(old, new).await
     }
 
-    /// Changes how the person who is logged in wants to see Cokuyo: the language and
+    /// Changes how the person who is logged in wants to see LiRAYS: the language and
     /// the theme. What is left out is that of their browser from now on.
     ///
     /// # Errors

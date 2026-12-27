@@ -1,19 +1,19 @@
 [package]
-name = "cokuyo"
-version = "0.9.0"
-description = "Client of the Cokuyo SCADA platform: follow, read and write the variables of a plant, and administer it."
+name = "lirays"
+version = "0.10.0"
+description = "Client of the LiRAYS Scada platform: follow, read and write the variables of a plant, and administer it."
 edition = "2024"
 rust-version = "1.94"
 license = "MIT"
-repository = "https://github.com/Cokuyo/cokuyo-rust"
+repository = "https://github.com/LiRAYS-Automation/lirays-rust"
 readme = "README.md"
-keywords = ["cokuyo", "scada", "industrial", "automation", "iot"]
+keywords = ["lirays", "scada", "industrial", "automation", "iot"]
 categories = ["api-bindings", "network-programming"]
 build = "build/main.rs"
 include = [
     "/build",
     "/examples",
-    "/proto/cokuyo",
+    "/proto/lirays",
     "/proto/google",
     "/proto/LICENSE",
     "/src",
@@ -24,7 +24,7 @@ include = [
 ]
 
 [features]
-# The messages of `cokuyo::api` in the JSON of the REST API, with serde.
+# The messages of `lirays::api` in the JSON of the REST API, with serde.
 json = ["dep:pbjson", "dep:pbjson-build", "dep:serde"]
 
 [dependencies]

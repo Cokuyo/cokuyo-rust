@@ -275,7 +275,7 @@ impl<'a> History<'a> {
     /// of any size. It leaves an entry in the audit trail.
     ///
     /// What each column has is in the
-    /// [definitions of the protocol](https://github.com/Cokuyo/cokuyo-proto).
+    /// [definitions of the protocol](https://github.com/LiRAYS-Automation/lirays-proto).
     ///
     /// # Errors
     ///

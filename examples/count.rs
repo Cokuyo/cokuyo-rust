@@ -6,7 +6,7 @@ mod common;
 use std::error::Error;
 use std::fs;
 
-use cokuyo::EveryNews;
+use lirays::EveryNews;
 
 const FILE: &str = "count.txt";
 

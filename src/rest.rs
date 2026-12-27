@@ -204,7 +204,7 @@ impl Http {
             .redirect(redirect::Policy::none())
             .connect_timeout(CONNECTING)
             .read_timeout(SILENCE)
-            .user_agent(concat!("cokuyo-rust/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("lirays-rust/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|error| Error::not_connected(&error))?;
         Ok(Self {
@@ -248,7 +248,7 @@ impl Http {
         let body = body.map_err(|error| failed(&self.tls, &error))?;
         Err(match wire::Error::decode(body) {
             Ok(error) if is_message => error.into(),
-            _ => Error::not_understood(format!("HTTP {status}, without an error of Cokuyo")),
+            _ => Error::not_understood(format!("HTTP {status}, without an error of LiRAYS")),
         })
     }
 
@@ -295,7 +295,7 @@ impl Http {
             T::of_yaml(text).ok_or_else(|| Error::not_understood("a YAML that nobody asked for"))?
         } else {
             return Err(Error::not_understood(format!(
-                "it is of the type {kind:?}, and not a message of Cokuyo"
+                "it is of the type {kind:?}, and not a message of LiRAYS"
             )));
         };
         Ok(Answered {

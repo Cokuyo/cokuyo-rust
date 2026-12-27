@@ -1,11 +1,11 @@
-# cokuyo
+# lirays
 
-The Rust SDK of [Cokuyo](https://github.com/Cokuyo), a SCADA platform. It
+The Rust SDK of [LiRAYS Scada](https://github.com/LiRAYS-Automation), a SCADA platform. It
 follows, reads and writes the variables of a plant, gives their history, and
 administers it. It also connects a machine or a system of your own as a driver.
 
 ```rust
-use cokuyo::{Client, Login, News};
+use lirays::{Client, Login, News};
 
 let plant = Client::connect("https://planta-norte", Login::service_token(token)).await?;
 plant.write("/north/pump1/start", true).await?;
@@ -26,11 +26,11 @@ It runs on [Tokio](https://tokio.rs). Until version 1.0, anything may change.
 ## A driver of your own
 
 A program that reads a machine or a system by itself registers as an **External
-driver** in Cokuyo, which gives it a token. It uses only the variables in the table
+driver** in LiRAYS, which gives it a token. It uses only the variables in the table
 of that driver.
 
 ```rust
-use cokuyo::{CommandNews, Driver};
+use lirays::{CommandNews, Driver};
 
 let oven = Driver::connect("https://planta-norte", token).await?;
 oven.publish("/north/oven/temperature", 21.5).await?;
@@ -84,7 +84,7 @@ plant often has its own:
 ```rust
 // The authority of the plant.
 let plant = Client::builder("planta-norte").trust_authorities(pem);
-// Or the key of the server, whose fingerprint `cokuyo-server init` shows.
+// Or the key of the server, whose fingerprint `lirays-server init` shows.
 let plant = Client::builder("planta-norte").trust_key("3F:0A:...".parse()?);
 ```
 
@@ -156,7 +156,7 @@ and `put_back_in_service` do the rest.
 
 `Client::api` has the tree of variables, users, roles, service accounts,
 integrations, plant gateways and settings. It is generated from the
-[definitions of the protocol](https://github.com/Cokuyo/cokuyo-proto).
+[definitions of the protocol](https://github.com/LiRAYS-Automation/lirays-proto).
 
 With the feature `json`, those messages can be written and read with serde, as the
 JSON of the REST API.
@@ -164,7 +164,7 @@ JSON of the REST API.
 ## Examples
 
 They read the address, the token and the fingerprint of the key from
-`COKUYO_ADDRESS`, `COKUYO_TOKEN` and, if it is needed, `COKUYO_KEY`.
+`LIRAYS_ADDRESS`, `LIRAYS_TOKEN` and, if it is needed, `LIRAYS_KEY`.
 
 ```sh
 cargo run --example watch -- /north/line1/temperature

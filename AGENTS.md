@@ -1,7 +1,7 @@
-# cokuyo-rust: instructions for agents
+# lirays-rust: instructions for agents
 
-This repository holds the official Rust SDK of Cokuyo, the crate `cokuyo` on
-crates.io. The `cokuyo` command is built on it. It is open source under the MIT
+This repository holds the official Rust SDK of LiRAYS, the crate `lirays` on
+crates.io. The `lirays` command is built on it. It is open source under the MIT
 license.
 
 ## Layout
@@ -12,7 +12,7 @@ build/               writes the messages and the REST calls from them, at each b
 src/client.rs        Client, and reading and writing
 src/driver.rs        Driver, the program of an External driver
 src/auth.rs          logging in, sessions and the store that several programs share
-src/command_login.rs  logging in the `cokuyo` command from a browser
+src/command_login.rs  logging in the `lirays` command from a browser
 src/tls.rs           which servers are trusted
 src/rest.rs          the request channel
 src/api.rs           the generated calls of Client::api
@@ -47,7 +47,7 @@ examples/            programs that connect to a real server
   obvious.
 - The crate that is published includes the `.proto` files, so it builds without
   the submodule.
-- Nothing here may depend on private Cokuyo code. Keep private details out of
+- Nothing here may depend on private LiRAYS code. Keep private details out of
   files, issues and pull requests: this repository is public. The tests against a
   real server are in the repository of the server.
 - Write everything in English.
