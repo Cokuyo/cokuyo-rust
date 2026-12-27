@@ -266,8 +266,8 @@ fn snake(name: &str) -> String {
 
 /// What the public part of the SDK gives outside of the calls of `Api`.
 const ALSO_GIVEN: [&str; 2] = [
-    "cokuyo.v1.GetCurrentAccountResponse",
-    "cokuyo.v1.TreeChange",
+    "lirays.v1.GetCurrentAccountResponse",
+    "lirays.v1.TreeChange",
 ];
 
 /// The messages and enums that the methods of `Api` use, to give them a public

@@ -13,7 +13,7 @@ use crate::value::{Data, Quality, VariableRef, micros};
 use crate::wire::reading::Reading as Said;
 use crate::wire::{self, ErrorCode};
 
-/// The program of an External driver at work: it gives Cokuyo the values that it
+/// The program of an External driver at work: it gives LiRAYS the values that it
 /// reads from a machine or a system, and takes there what people and other
 /// programs write.
 ///
@@ -27,11 +27,11 @@ use crate::wire::{self, ErrorCode};
 /// then gives [`Error::Replaced`].
 ///
 /// ```no_run
-/// use cokuyo::{CommandNews, Driver};
+/// use lirays::{CommandNews, Driver};
 ///
 /// # async fn read_oven() -> f64 { 0.0 }
-/// # async fn heat_to(value: &cokuyo::Data) -> Result<(), String> { Ok(()) }
-/// # async fn example(token: &str) -> Result<(), cokuyo::Error> {
+/// # async fn heat_to(value: &lirays::Data) -> Result<(), String> { Ok(()) }
+/// # async fn example(token: &str) -> Result<(), lirays::Error> {
 /// let oven = Driver::connect("https://planta-norte", token).await?;
 /// oven.publish("/north/oven/temperature", read_oven().await).await?;
 ///

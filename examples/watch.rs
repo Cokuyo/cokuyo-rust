@@ -4,7 +4,7 @@ mod common;
 
 use std::error::Error;
 
-use cokuyo::News;
+use lirays::News;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {

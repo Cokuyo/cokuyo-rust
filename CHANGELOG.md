@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0
+
+- It speaks the protocol `lirays.v1`, of LiRAYS Scada 0.9.
+- The examples read `LIRAYS_ADDRESS`, `LIRAYS_TOKEN` and `LIRAYS_KEY`.
+
 ## 0.9.0
 
 - What the `cokuyo` command needs to log in with a browser, where the person allows it. It is not

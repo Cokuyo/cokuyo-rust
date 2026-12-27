@@ -14,7 +14,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let plant = common::connect().await?;
     match plant.write(variable, value).await {
         Ok(stored) => println!("stored in the batch {}", stored.seq),
-        Err(cokuyo::Error::WriteUnknown) => println!("look at the machine: it may be done or not"),
+        Err(lirays::Error::WriteUnknown) => println!("look at the machine: it may be done or not"),
         Err(error) => return Err(error.into()),
     }
     Ok(())

@@ -5,7 +5,7 @@ mod common;
 use std::error::Error;
 use std::time::Duration;
 
-use cokuyo::CommandNews;
+use lirays::CommandNews;
 use tokio::time::{interval, timeout};
 
 #[tokio::main]
@@ -21,7 +21,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         now += (wanted - now) / 10.0;
         match oven.publish(&temperature, now).await {
             Ok(()) => println!("{temperature}: {now:.1}"),
-            Err(error @ cokuyo::Error::Replaced) => return Err(error.into()),
+            Err(error @ lirays::Error::Replaced) => return Err(error.into()),
             Err(error) => println!("not published: {error}"),
         }
         while let Ok(news) = timeout(Duration::from_millis(10), commands.next()).await {
